@@ -43,7 +43,7 @@ async function open(width, height, deviceScaleFactor) {
   await page.goto(site, { waitUntil: 'load' });
   await page.waitForFunction(() => document.querySelector('.walk__stage')?.dataset.mode === 'live', null, { timeout: 60000 });
   await page.waitForLoadState('networkidle');
-  await page.addStyleTag({ content: '.bar, .opening, .words, .chatbot-bubble { opacity: 0 !important } .walk__stage::after { content: none !important }' });
+  await page.addStyleTag({ content: '.bar, .opening, .words, .chatbot-bubble { opacity: 0 !important } .walk__stage::before, .walk__stage::after { content: none !important }' });
   await page.waitForTimeout(800);
   return page;
 }
