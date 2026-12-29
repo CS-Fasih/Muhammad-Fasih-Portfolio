@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { bySlug } from '../data/projects';
 import { PHONE_ORDER } from '../hall/layout';
+import { LOW, UPRIGHT } from '../hooks/useMedia';
 import usePageWall from '../hooks/usePageWall';
 import Access from './Access';
 import Opening from './Opening';
@@ -20,7 +21,8 @@ const ROOMS = [
 function Picture({ name, first }) {
   return (
     <picture className="walk__poster" aria-hidden="true">
-      <source media="(max-aspect-ratio: 9/10)" srcSet={`/hall/still-${name}-tall.webp`} />
+      <source media={UPRIGHT} srcSet={`/hall/still-${name}-tall.webp`} />
+      {name === 'hero' && <source media={LOW} srcSet="/hall/still-hero-low.webp" />}
       <img src={`/hall/still-${name}.webp`} alt="" loading={first ? undefined : 'lazy'} />
     </picture>
   );

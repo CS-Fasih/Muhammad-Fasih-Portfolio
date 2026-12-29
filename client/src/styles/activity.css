@@ -64,6 +64,10 @@
 .activity-feed__load-error { font-weight: 600; }
 
 @media (max-width: 760px) {
+  /* One line to swipe through, from edge to edge. */
+  .activity-filters__list { flex-wrap: nowrap; margin: 0 calc(var(--edge) * -1); padding: 0 var(--edge); overflow-x: auto; scrollbar-width: none; }
+  .activity-filters__list::-webkit-scrollbar { display: none; }
+  .activity-filters__button { min-height: 2.8rem; white-space: nowrap; }
   .activity-card, .activity-skeleton { grid-template-columns: minmax(0, 1fr); }
   .activity-card__meta { display: flex; flex-wrap: wrap; gap: 0 1rem; }
   .activity-card__images--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }

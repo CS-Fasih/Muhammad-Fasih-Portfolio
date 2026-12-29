@@ -7,10 +7,10 @@ import About from '../components/About';
 import Contact from '../components/Contact';
 import Footer from '../components/Footer';
 import Chatbot from '../components/Chatbot';
-import useMedia from '../hooks/useMedia';
+import useMedia, { PHONE } from '../hooks/useMedia';
 
 export default function HomePage() {
-  const narrow = useMedia('(max-width: 760px)');
+  const narrow = useMedia(PHONE);
 
   return (
     <>

@@ -30,11 +30,12 @@ const wide = [
   [EXIT_AT + 0.6, 0, 102.6, 2.1, 0, 0, 42, 0, 0.05],
 ];
 
-// ---------------------------------------------------------------- upright
-// Phones come in many heights. So instead of fixed angles, each stop names what
-// it shows, and that is fitted into the space between the bar and the words.
+// ----------------------------------------------------------------- phones
+// Phones come in many shapes and get turned. So instead of fixed angles, each
+// stop names what it shows, and that is fitted into the space the words leave:
+// above them on an upright screen, to their right when it is held sideways.
 // `reach` is how far away the exhibit stands, to walk round it.
-const TALL_FIELDS = ['x', 'y', 'z', 'yaw', 'pitch', 'tan', 'sx', 'hy', 'reach'];
+const FITTED_FIELDS = ['x', 'y', 'z', 'yaw', 'pitch', 'tan', 'sx', 'hy', 'reach'];
 
 const box = (x0, x1, y0, y1, z0, z1) => [x0, x1].flatMap((x) => [y0, y1].flatMap((y) => [[x, y, z0], [x, y, z1]]));
 
@@ -51,19 +52,23 @@ function slab({ x, y, w, h, rot, base = 0 }, out = 0) {
 
 const astra = { ...ASTRA, w: ASTRA.h / 2.14 };
 const FRONT = box(-3.4, 3.6, -0.17, -0.17, 0, 8.4);
+const FRONT_ONE_LINE = box(-7.1, 7.1, -0.17, -0.17, -0.4, 8.2);
 const DAMAGE = box(0.75, 6.05, 11.6, 12.2, 0.1, 6.55);
 const CREW = [...box(-3.1, 3.2, 77.2, 77.2, 0, 1.9), ...box(-1.45, 1.55, 77.6, 77.6, 0, 2.7), ...box(-2, 1.95, 75.9, 75.9, 0, 1.2)];
 const CITY = box(-6.7, 6.7, 88.5, 101.9, 0, 0.6);
 
-const tall = [
-  { at: 0, camera: [0, -17.5, 1.75, 0, 0], show: FRONT, align: 0.35 },
+// `sideways` holds what differs when the phone is turned, and `low` what differs
+// where the free space is wider than high: there the camera comes closer to the
+// apps, or the one before would stand in the picture.
+const fitted = [
+  { at: 0, camera: [0, -17.5, 1.75, 0, 0], show: FRONT, align: 0.35, sideways: { show: FRONT_ONE_LINE } },
   { at: 0.12, camera: [0, -17.1, 1.75, 0, 0] },
   { at: 0.6, camera: [0, -5.4, 1.72, 0, 0], view: [32, 0.62] },
   { at: 1.0, camera: [2.6, 0.9, 1.7, 0, 0], show: DAMAGE, align: 0.6 },
   { at: 1.75, camera: [2.7, 1.5, 1.7, 0, 0] },
   ...eachPhone((at, y) => [
-    { at: at + 0.28, camera: [1.2, y - 5.1, 2.0, -28, 0], show: slab({ x: PHONES.x, y, w: PHONES.w, h: PHONES.h, rot: PHONES.rot }), side: -0.16 },
-    { at: at + 0.7, camera: [1.2, y - 4.95, 2.0, -28, 0] },
+    { at: at + 0.28, camera: [1.2, y - 5.1, 2.0, -28, 0], show: slab({ x: PHONES.x, y, w: PHONES.w, h: PHONES.h, rot: PHONES.rot }), side: -0.16, low: { camera: [1.2, y - 3.1, 2.0, -19, 0] } },
+    { at: at + 0.7, camera: [1.2, y - 4.95, 2.0, -28, 0], low: { camera: [1.2, y - 2.95, 2.0, -19, 0] } },
   ]),
   { at: ASTRA_AT + 0.1, camera: [0.2, 62.6, 1.9, 9, 0], show: slab(astra) },
   { at: ASTRA_AT + 0.42, camera: [-2.3, 63.4, 1.9, 21, 0], show: [...slab(astra), ...slab(astra, 1.95)] },
@@ -90,21 +95,29 @@ function seen([x, y, z], [cx, cy, cz, yaw, pitch]) {
 
 // `frame`: the canvas size and the free space in it, in CSS pixels.
 // `spill` lets a wide exhibit run off the sides rather than shrink.
-function fit({ camera, show, align = 1, side = 0, spill = 1 }, { width, height, top, bottom }) {
+function fit({ camera, show, align = 1, side = 0, spill = 1 }, { width, height, left: start, top, bottom }) {
+  const room = width - start;
   const slopes = show.map((point) => seen(point, camera));
   const across = slopes.map(([x]) => x);
   const up = slopes.map(([, y]) => y);
   const [left, right, low, high] = [Math.min(...across), Math.max(...across), Math.min(...up), Math.max(...up)];
-  const scale = Math.min((width * 0.9 * spill) / (right - left), (bottom - top) / (high - low));
+  const scale = Math.min((room * 0.9 * spill) / (right - left), (bottom - top) / (high - low));
   const tan = width / 2 / scale;
   const spare = bottom - top - scale * (high - low);
   // A turned phone leaves room for the ones behind it, as far as the screen allows.
-  const slack = Math.max(0, 1 - (scale * (right - left)) / (width * 0.9));
+  const slack = Math.max(0, 1 - (scale * (right - left)) / (room * 0.9));
   const reach = slopes.reduce((sum, [, , depth]) => sum + depth, 0) / slopes.length;
-  return [tan, -(left + right) / 2 / tan + side * Math.min(1, slack * 2), 1 - (2 * (top + spare * align + scale * high)) / height, reach];
+  const shift = (start + side * room * Math.min(1, slack * 2)) / width;
+  return [tan, shift - (left + right) / 2 / tan, 1 - (2 * (top + spare * align + scale * high)) / height, reach];
 }
 
-const look = ([angle, horizon], { height, top, bottom }) => [Math.tan((angle * DEG) / 2), 0, 1 - (2 * (top + (bottom - top) * horizon)) / height, 8];
+// Between exhibits. A wide screen sees at least as much from floor to ceiling.
+const look = ([angle, horizon], { width, height, left, top, bottom }) => [
+  Math.max(Math.tan((angle * DEG) / 2), (0.33 * width) / height),
+  left / width,
+  1 - (2 * (top + (bottom - top) * horizon)) / height,
+  8,
+];
 
 // ------------------------------------------------------------------ curve
 // Monotone cubic interpolation: smooth, but never overshoots a key.
@@ -145,13 +158,15 @@ function curve(keys, fields) {
 
 export const wideAt = curve(wide, WIDE_FIELDS);
 
-export function createTallPath(frame) {
+export function createFittedPath(frame) {
   let held = [0, 0, 0, 0];
+  const low = frame.width - frame.left > 1.15 * (frame.bottom - frame.top);
   // A key that names nothing keeps the framing of the one before it.
-  const keys = tall.map((key) => {
+  const keys = fitted.map((stop) => {
+    const key = { ...stop, ...(frame.left && stop.sideways), ...(low && stop.low) };
     if (key.show) held = fit(key, frame);
     else if (key.view) held = look(key.view, frame);
     return [key.at, ...key.camera, ...held];
   });
-  return curve(keys, TALL_FIELDS);
+  return curve(keys, FITTED_FIELDS);
 }

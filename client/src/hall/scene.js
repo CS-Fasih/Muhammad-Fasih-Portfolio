@@ -1,7 +1,7 @@
 import {
   BufferAttribute, BufferGeometry, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoColorSpace,
   PerspectiveCamera, PlaneGeometry, Points, Raycaster, Scene, SphereGeometry, Texture, Vector2, Vector3,
-  WebGLRenderer, WebGLRenderTarget,
+  WebGLRenderer, WebGLRenderTarget, Float32BufferAttribute,
 } from 'three';
 import { loadPack, readGeometry } from './pack';
 import {
@@ -9,7 +9,7 @@ import {
   skyMaterial, starMaterial, waterMaterial,
 } from './materials';
 import { ASTRA, ASTRA_AT, BURPLINGS_AT, CITY_AT, DEG, FIRST_PHONE, PHONES, PHONE_ORDER, place } from './layout';
-import { createTallPath, wideAt } from './path';
+import { createFittedPath, wideAt } from './path';
 
 const clamp = (value, min = 0, max = 1) => Math.min(Math.max(value, min), max);
 const smooth = (from, to, value) => {
@@ -20,10 +20,71 @@ const smooth = (from, to, value) => {
 // name, colour shown while the texture loads, and how far forward the camera
 // can be before the group is behind it.
 const ROOMS = [
-  ['F0', '#12666b', 3], ['LW', '#e6e1d7', 3], ['R1', '#a9472c', 21], ['BR', '#8c867c', 14],
+  ['R1', '#a9472c', 21], ['BR', '#8c867c', 14],
   ['R2', '#d79a4b', 63], ['PH', '#1b1d21', 52], ['R3', '#36203f', 81], ['AS', '#1b1d21', 72],
   ['R4', '#a7c3cb', 107], ['R5', '#b3cad1', 130],
 ];
+
+// The front wall and the letters on it: the name on one line, or on two for
+// upright screens, each with its own shadows.
+const FRONTS = {
+  wide: { pack: 'shell', parts: [['F0', '#12666b'], ['LW', '#e6e1d7']] },
+  tall: { pack: 'tall', parts: [['F0_p', '#12666b'], ['LP_p', '#e6e1d7']] },
+};
+const FRONT_UNTIL = 3;
+
+// The baked front wall ends 17 m to each side and 9.8 m up. Tall and very wide
+// screens show more, so its last stretch goes on from there, mirrored each time
+// so that the plaster continues. Baked pictures are dark along their edges, and
+// the trim keeps those out.
+const WING = { from: 10, to: 17, high: 9.8 };
+const TRIM = { from: 10.5, to: 16.4, high: 9.4 };
+const LIFT = 0.006;
+
+// Where a point of one wing sits in the baked picture.
+function wingPicture({ index, attributes: { position, uv } }, side) {
+  const found = new Map();
+  for (let i = 0; i < index.count; i += 3) {
+    const corners = [0, 1, 2].map((k) => index.getX(i + k));
+    const onWing = corners.every((at) => Math.abs(position.getZ(at)) < 0.02 && position.getX(at) * side > WING.from - 0.02);
+    if (onWing) corners.forEach((at) => found.set(`${Math.round(position.getX(at) * side)},${position.getY(at) > 1 ? 'top' : 'foot'}`, [uv.getX(at), uv.getY(at)]));
+  }
+  const [origin, across, up] = [`${WING.from},foot`, `${WING.to},foot`, `${WING.from},top`].map((key) => found.get(key));
+  if (!origin || !across || !up) return null;
+  return (x, y) => origin.map((from, k) => from + (across[k] - from) * ((x - WING.from) / (WING.to - WING.from)) + (up[k] - from) * (y / WING.high));
+}
+
+function moreWall(geometry) {
+  const points = [];
+  const pictures = [];
+  [-1, 1].forEach((side) => {
+    const picture = wingPicture(geometry, side);
+    if (!picture) return;
+    // A rectangle from x0 to x1 and y0 to y1 that shows the wing from s0 to s1.
+    const tile = ([x0, x1], [y0, y1], [s0, s1], [t0, t1]) => {
+      [[x0, y0, s0, t0], [x1, y0, s1, t0], [x1, y1, s1, t1], [x0, y0, s0, t0], [x1, y1, s1, t1], [x0, y1, s0, t1]].forEach(([x, y, s, t]) => {
+        points.push(x * side, y, LIFT);
+        pictures.push(...picture(s, t));
+      });
+    };
+    const { from, to, high } = TRIM;
+    const wide = to - from;
+    const above = [[high, high + 5], [high, high - 5]];
+    for (let step = 0; step < 4; step += 1) {
+      const x = [to + step * wide, to + (step + 1) * wide];
+      const across = step % 2 ? [from, to] : [to, from];
+      tile(x, [-0.2, high], across, [0.1, high]);
+      tile(x, above[0], across, above[1]);
+    }
+    tile([from, to], above[0], [from, to], above[1]);
+    tile([from - wide, from], above[0], [to, from], above[1]);
+    tile([0, from - wide], above[0], [to - (from - wide), to], above[1]);
+  });
+  const more = new BufferGeometry();
+  more.setAttribute('position', new Float32BufferAttribute(points, 3));
+  more.setAttribute('uv', new Float32BufferAttribute(pictures, 2));
+  return more;
+}
 
 // Defects on the model bridge, as an inspector would outline them.
 // Points are [x, z] on the plane y.
@@ -159,14 +220,15 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
   const roomy = !small || (navigator.deviceMemory ?? 4) >= 6;
 
   const size = { width: 1, height: 1, ratio: 1 };
-  // On upright screens: the part of the picture that no words cover, in pixels.
-  const frame = { top: 60, bottom: 0 };
-  let tallAt = null;
+  // On phones: the part of the picture that no words cover, in pixels.
+  let frame = null;
+  let fittedAt = null;
   const view = { u: 0, target: 0, px: 0, py: 0, tx: 0, ty: 0, rest: 0, drift: 0 };
   const pose = {};
   const labels = new Map();
   const disposables = [];
-  let tall = false;
+  let fitted = false;
+  let opened = false;
   let dirty = true;
   let running = false;
   let disposed = false;
@@ -324,26 +386,40 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
     room.mesh = mount(name, readGeometry(pack, name), room.material, room.until);
   };
 
-  let tallPack = null;
-  const wantTall = () => size.width / size.height < 0.9;
-  const chooseFacade = async () => {
-    // Upright screens carry the name on two lines, with its own shadows.
-    const upright = wantTall();
-    if (upright && !tallPack) tallPack = await loadPack(`${base}tall.pack`, abort.signal);
-    return upright;
+  const packs = new Map();
+  const getPack = (name) => {
+    if (!packs.has(name)) packs.set(name, loadPack(`${base}${name}.pack`, abort.signal));
+    return packs.get(name);
+  };
+
+  const fronts = new Map();
+  const wantedFront = () => (size.width / size.height < 0.9 ? 'tall' : 'wide');
+  const buildFront = async ({ pack, parts }) => {
+    const geometries = await getPack(pack);
+    if (disposed) return [];
+    return Promise.all(parts.map(async ([name, flat]) => {
+      const material = bakedMaterial(flat);
+      const geometry = readGeometry(geometries, name);
+      const meshes = [mount(name, geometry, material, -Infinity)];
+      if (name.startsWith('F0')) meshes.push(mount('more', moreWall(geometry), material, -Infinity));
+      await dress(material, baked(name));
+      return meshes;
+    })).then((meshes) => meshes.flat());
+  };
+  // Turning the phone swaps the front, once the other one is there.
+  const showFront = async () => {
+    const wanted = wantedFront();
+    if (!fronts.has(wanted)) fronts.set(wanted, { promise: buildFront(FRONTS[wanted]), meshes: [] });
+    const front = fronts.get(wanted);
+    front.meshes = await front.promise;
+    if (disposed || wanted !== wantedFront()) return;
+    fronts.forEach(({ meshes }, name) => meshes.forEach((mesh) => { if (mesh) mesh.userData.until = name === wanted ? FRONT_UNTIL : -Infinity; }));
+    dirty = true;
   };
 
   async function load() {
-    const shell = await loadPack(`${base}shell.pack`, abort.signal);
-    const upright = await chooseFacade();
+    const shell = await getPack('shell');
     if (disposed) return;
-    if (upright) {
-      rooms.get('F0').mesh = mount('F0', readGeometry(tallPack, 'F0_p'), rooms.get('F0').material, 3);
-      rooms.get('LW').mesh = mount('LW', readGeometry(tallPack, 'LP_p'), rooms.get('LW').material, 3);
-    } else {
-      showRoom(shell, 'F0');
-      showRoom(shell, 'LW');
-    }
     ['R1', 'BR', 'R2', 'PH', 'R3', 'AS', 'R4', 'R5'].forEach((name) => showRoom(shell, name));
 
     const screen = (index) => {
@@ -355,8 +431,7 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
 
     // What the first view needs.
     await Promise.all([
-      dress(rooms.get('F0').material, baked(upright ? 'F0_p' : 'F0')),
-      dress(rooms.get('LW').material, baked(upright ? 'LP_p' : 'LW')),
+      showFront(),
       dress(rooms.get('R1').material, baked('R1')),
       dress(rooms.get('BR').material, baked('BR')),
       dress(rooms.get('R2').material, baked('R2')),
@@ -366,7 +441,9 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
     fades.forEach((material) => { material.uniforms.uReady.value = 1; });
     fades.clear();
     dirty = true;
+    opened = true;
     onReady?.();
+    await showFront();
 
     // Then the rest, in walking order.
     await dress(rooms.get('PH').material, baked('PH'));
@@ -398,15 +475,15 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
 
   // ------------------------------------------------------------------- camera
   const aim = (target) => {
-    (tall ? tallAt : wideAt)(view.u, pose);
+    (fitted ? fittedAt : wideAt)(view.u, pose);
     const aspect = size.width / size.height;
     // Landscape keys give a vertical angle at 16:9; narrower windows keep the
-    // same width instead. Upright keys are already fitted to this screen.
-    const half = tall ? pose.tan : Math.tan((pose.fov * DEG) / 2);
-    const vertical = tall ? half / aspect : Math.max(half, (half * 1.62) / aspect);
+    // same width instead. On phones the keys are already fitted to the screen.
+    const half = fitted ? pose.tan : Math.tan((pose.fov * DEG) / 2);
+    const vertical = fitted ? half / aspect : Math.max(half, (half * 1.62) / aspect);
     target.fov = (Math.atan(vertical) * 2) / DEG;
     target.aspect = aspect;
-    if (tall) {
+    if (fitted) {
       // Walk round the exhibit, keeping it in front.
       const turn = (view.px + view.drift) * 7 * DEG;
       const aside = pose.reach * Math.tan(turn);
@@ -418,7 +495,7 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
       target.rotation.set(pose.pitch * DEG, -(pose.yaw - view.px * 0.7) * DEG, 0);
     }
     target.updateProjectionMatrix();
-    target.projectionMatrix.elements[8] = -pose.sx * (tall ? 1 : clamp((aspect - 1) / 0.6));
+    target.projectionMatrix.elements[8] = -pose.sx * (fitted ? 1 : clamp((aspect - 1) / 0.6));
     target.projectionMatrix.elements[9] = -pose.hy;
     target.projectionMatrixInverse.copy(target.projectionMatrix).invert();
     target.updateMatrixWorld();
@@ -448,10 +525,10 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
 
     // With a mouse wheel these follow the scroll. On a phone a swipe lands on
     // the exhibit, and then they play by themselves.
-    const outline0 = tall ? play('marks', u > 0.86 && u < 1.96, 1.5, dt) : smooth(0.72, 1.12, u);
+    const outline0 = fitted ? play('marks', u > 0.86 && u < 1.96, 1.5, dt) : smooth(0.72, 1.12, u);
     marks.forEach((mark, index) => { mark.mesh.material.uniforms.uDraw.value = smooth(index * 0.3, 0.7 + index * 0.3, outline0); });
 
-    const open = tall
+    const open = fitted
       ? smooth(0, 1, play('astra', u > ASTRA_AT + 0.3 && u < ASTRA_AT + 0.9, 1.1, dt))
       : smooth(ASTRA_AT + 0.14, ASTRA_AT + 0.46, u) * (1 - smooth(ASTRA_AT + 0.74, ASTRA_AT + 0.98, u));
     layers.forEach(({ mesh, material, travel, rest }) => {
@@ -476,7 +553,7 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
     });
 
     const scan = city.material.uniforms.uScan;
-    scan.value = -0.05 + 1.15 * (tall
+    scan.value = -0.05 + 1.15 * (fitted
       ? smooth(0, 1, play('scan', u > CITY_AT + 0.22, 2.4, dt))
       : smooth(CITY_AT + 0.16, CITY_AT + 0.62, u));
     stars.visible = u > ASTRA_AT - 1.2 && u < CITY_AT + 0.1;
@@ -540,12 +617,12 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
     mirrorTarget.setSize(Math.round(pixels.x * 0.5), Math.round(pixels.y * 0.5));
     water.material.uniforms.uView.value.copy(pixels);
     stars.material.uniforms.uScale.value = pixels.y;
-    tall = wantTall();
-    if (tall) {
-      const bottom = frame.bottom || size.height * 0.62;
-      tallAt = createTallPath({ ...size, top: frame.top, bottom });
-      water.material.uniforms.uCalm.value.set(1 - (bottom + 175) / size.height, 1 - (bottom + 25) / size.height);
-    } else water.material.uniforms.uCalm.value.set(-1, 0);
+    fitted = frame !== null;
+    if (fitted) fittedAt = createFittedPath({ width: size.width, height: size.height, ...frame });
+    // Under the words of an upright screen the water is still and dark.
+    if (fitted && !frame.left) water.material.uniforms.uCalm.value.set(1 - (frame.bottom + 175) / size.height, 1 - (frame.bottom + 25) / size.height);
+    else water.material.uniforms.uCalm.value.set(-1, 0);
+    if (opened) showFront().catch(ignoreAbort);
     dirty = true;
   };
 
@@ -558,10 +635,10 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
     view.px += (view.tx - view.px) * (1 - Math.exp(-dt * 4));
     view.py += (view.ty - view.py) * (1 - Math.exp(-dt * 4));
     // Arriving on a phone, the camera swings once or twice before it stands still.
-    view.rest = tall && Math.abs(move) < 0.004 ? view.rest + dt : 0;
+    view.rest = fitted && Math.abs(move) < 0.004 ? view.rest + dt : 0;
     const drift = view.rest < 7 ? 0.42 * Math.sin(view.rest * 1.5) * Math.exp(-view.rest / 2.2) : 0;
     view.drift += (drift - view.drift) * (1 - Math.exp(-dt * 5));
-    const swaying = tall && view.rest < 7.5 ? view.rest > 0 : Math.abs(view.tx - view.px) + Math.abs(view.ty - view.py) > 0.002;
+    const swaying = fitted && view.rest < 7.5 ? view.rest > 0 : Math.abs(view.tx - view.px) + Math.abs(view.ty - view.py) > 0.002;
     const moving = Math.abs(move) > 1e-4 || swaying || dirty;
     // Water, stars and monsters do not need every frame.
     if (!moving && !(alive() && now - lastDraw > 30)) return;
@@ -593,9 +670,10 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
     setTarget(u) { view.target = u; },
     jump(u) { view.target = u; view.u = u; dirty = true; },
     setPointer(x, y) { view.tx = x; view.ty = y; },
-    setFrame(top, bottom) {
-      if (frame.top === top && frame.bottom === bottom) return;
-      Object.assign(frame, { top, bottom });
+    // `next` is { left, top, bottom }, or null for the wide layout.
+    setFrame(next) {
+      if (['left', 'top', 'bottom'].every((edge) => frame?.[edge] === next?.[edge])) return;
+      frame = next;
       resize();
     },
     setLabel(name, element) {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { bySlug, iconFile } from '../data/projects';
 import { ASTRA_AT, BURPLINGS_AT, CITY_AT, FIRST_PHONE, PHONE_ORDER } from '../hall/layout';
-import useMedia, { UPRIGHT } from '../hooks/useMedia';
+import useMedia, { LOW, UPRIGHT } from '../hooks/useMedia';
 import usePageWall from '../hooks/usePageWall';
 import useStops from '../hooks/useStops';
 import { hasFinePointer, prefersReducedMotion } from '../hooks/useMotion';
@@ -17,7 +17,7 @@ const measure = (lengths) => ({
   starts: lengths.map((_, index) => lengths.slice(0, index).reduce((sum, length) => sum + length, 0)),
 });
 const WIDE = measure([1.1, 1.9, ...PHONE_ORDER.map(() => 0.75), 2.1, 1.25, 2, 1.5]);
-const TALL = measure([0.9, 1.15, ...PHONE_ORDER.map(() => 0.8), 1.25, 1, 1.35, 1]);
+const PHONE = measure([0.9, 1.15, ...PHONE_ORDER.map(() => 0.8), 1.25, 1, 1.35, 1]);
 
 // On phones a swipe comes to rest at one of these places.
 const STOPS = [0, 1.4, ...PHONE_ORDER.map((_, index) => FIRST_PHONE + index + 0.49), ASTRA_AT + 0.6, BURPLINGS_AT + 0.48, CITY_AT + 0.6];
@@ -55,6 +55,8 @@ function wallAt(u) {
 // Height of the bar on top on phones, plus some air.
 const BAR = 62;
 
+const matches = (query) => window.matchMedia(query).matches;
+
 // Some visitors asked their device for less motion or less data.
 const wantsStill = () => prefersReducedMotion() || Boolean(navigator.connection?.saveData);
 
@@ -64,8 +66,8 @@ export default function Walk() {
 }
 
 function LiveWalk({ onFail }) {
-  const upright = useMedia(UPRIGHT);
-  const plan = upright ? TALL : WIDE;
+  const phone = useMedia(`${UPRIGHT}, ${LOW}`);
+  const plan = phone ? PHONE : WIDE;
   const rootRef = useRef(null);
   const stageRef = useRef(null);
   const canvasRef = useRef(null);
@@ -101,20 +103,25 @@ function LiveWalk({ onFail }) {
   const getStops = useCallback(() => {
     const root = rootRef.current;
     const top = window.scrollY + root.getBoundingClientRect().top;
-    return STOPS.map((u) => top + screensTo(TALL, u) * (root.offsetHeight / TALL.total));
+    return STOPS.map((u) => top + screensTo(PHONE, u) * (root.offsetHeight / PHONE.total));
   }, []);
-  useStops(upright, getStops);
+  useStops(phone, getStops);
 
-  // On phones the exhibits are fitted between the bar and the words.
+  // On phones the exhibits are fitted into the space the words leave free:
+  // above them when the screen is upright, beside them when it is not.
   const setFrame = useCallback(() => {
     const words = stageRef.current?.querySelector('.words');
-    if (words) hallRef.current?.setFrame(BAR, words.offsetTop - 10);
+    if (!words || !hallRef.current) return;
+    const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = words;
+    if (matches(UPRIGHT)) hallRef.current.setFrame({ left: 0, top: BAR, bottom: offsetTop - 10 });
+    else if (matches(LOW)) hallRef.current.setFrame({ left: offsetLeft + offsetWidth + 20, top: offsetTop + 4, bottom: offsetTop + offsetHeight });
+    else hallRef.current.setFrame(null);
   }, []);
 
   // Words and colours follow the scroll position.
   useEffect(() => {
-    planRef.current = plan;
     let frame = 0;
+    let width = window.innerWidth;
     const update = () => {
       frame = 0;
       const root = rootRef.current;
@@ -132,10 +139,23 @@ function LiveWalk({ onFail }) {
       setAt((current) => (Object.keys(next).every((key) => current[key] === next[key]) ? current : next));
     };
     const schedule = () => { if (!frame) frame = window.requestAnimationFrame(update); };
+    // Turning the phone keeps the exhibit that was in view.
+    const stay = () => {
+      const root = rootRef.current;
+      const u = uRef.current;
+      if (!root || u <= 0 || u >= plan.lengths.length) return;
+      const top = window.scrollY + root.getBoundingClientRect().top;
+      window.scrollTo({ top: top + screensTo(plan, u) * (root.offsetHeight / plan.total), behavior: 'instant' });
+    };
     const resized = () => {
       setFrame();
+      // The address bar changes only the height, and nothing may move then.
+      if (window.innerWidth !== width) stay();
+      width = window.innerWidth;
       schedule();
     };
+    if (planRef.current !== plan) stay();
+    planRef.current = plan;
     setFrame();
     update();
     window.addEventListener('scroll', schedule, { passive: true });
@@ -196,8 +216,8 @@ function LiveWalk({ onFail }) {
     // stays with the page, see touch-action in walk.css.
     if (event.pointerType === 'touch') {
       const start = dragRef.current;
-      if (start === null || !upright) return;
-      const across = (event.clientX - start) / (event.currentTarget.clientWidth * 0.42);
+      if (start === null || !phone) return;
+      const across = (event.clientX - start) / (Math.min(event.currentTarget.clientWidth, 480) * 0.42);
       hallRef.current.setPointer(Math.min(Math.max(-across, -1.5), 1.5), 0);
       return;
     }
@@ -211,7 +231,7 @@ function LiveWalk({ onFail }) {
   const handleUp = (event) => {
     if (event.pointerType !== 'touch') return;
     dragRef.current = null;
-    if (upright) hallRef.current?.setPointer(0, 0);
+    if (phone) hallRef.current?.setPointer(0, 0);
   };
 
   const handleClick = (event) => {
@@ -229,7 +249,8 @@ function LiveWalk({ onFail }) {
       {/* The canvas repeats what the words say, so a click on a phone is only a shortcut. */}
       <div className="walk__stage" ref={stageRef} data-wall={at.wall} data-mode={mode} onPointerDown={handleDown} onPointerMove={handleMove} onPointerUp={handleUp} onPointerCancel={handleUp} onClick={handleClick}>
         <picture className="walk__poster" aria-hidden="true">
-          <source media="(max-aspect-ratio: 9/10)" srcSet="/hall/still-hero-tall.webp" />
+          <source media={UPRIGHT} srcSet="/hall/still-hero-tall.webp" />
+          <source media={LOW} srcSet="/hall/still-hero-low.webp" />
           <img src="/hall/still-hero.webp" alt="" fetchPriority="high" />
         </picture>
         <canvas ref={canvasRef} aria-hidden="true" />

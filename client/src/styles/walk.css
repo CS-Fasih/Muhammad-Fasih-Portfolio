@@ -36,7 +36,7 @@
 /* ------------------------------------------------------------- first view */
 .opening {
   position: absolute;
-  inset: auto var(--edge) calc(100lvh - 100svh + clamp(3.4rem, 11.5vh, 7rem));
+  inset: auto var(--edge) calc(100lvh - 100svh + clamp(5.9rem, 11.5vh, 7rem));
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
@@ -91,6 +91,13 @@
 .walk__stage[data-wall='pale'] { color: var(--ink); }
 
 .words--apps { width: min(27rem, 31vw); }
+
+/* On squarer screens, such as tablets, the doorways reach further out. */
+@media (max-aspect-ratio: 17/10) {
+  .opening p { max-width: 17em; }
+  .words--apps { width: min(27rem, 28vw); }
+}
+
 .dock { display: flex; flex-wrap: wrap; gap: 0.35rem 1.05rem; margin-top: 2.2rem; }
 .dock img { display: none; }
 .dock button {
@@ -124,71 +131,63 @@
   transition: opacity 0.25s;
 }
 
-/* ---------------------------------------------------------------- upright
-   Phones and tablets held upright. The room fills the screen and the words
-   stand on its floor. The scene fits each exhibit above them. */
-@media (max-aspect-ratio: 9/10) {
-  .walk__stage { --words: clamp(14.4rem, 33svh, 16.6rem); touch-action: pan-y; }
-  .walk__poster img { object-position: 50% 20%; }
+/* ----------------------------------------------------------------- phones
+   The room fills the screen, one sentence has to do, and the apps get a dock.
+   Where the words stand follows below: on the floor of the room on an upright
+   screen, beside the exhibit when it is held sideways. */
+@media (max-aspect-ratio: 9/10), (max-height: 560px) {
+  .walk__stage { touch-action: pan-y; }
 
-  /* A little of the wall colour behind the words, so the floor stays calm.
+  /* A little of the wall colour behind the words, so the room stays calm there.
      Never fully opaque: Chromium then skips the covered part of the canvas
      and, because its picture is stored upside down, hides the wrong half. */
-  .walk__stage::after {
-    content: '';
-    position: absolute;
-    inset: calc(100svh - var(--words) - 0.6rem) 0 0;
-    background: linear-gradient(transparent, var(--wall) 5rem);
-    opacity: 0.72;
-    pointer-events: none;
-  }
+  .walk__stage::after { content: ''; position: absolute; opacity: 0.72; pointer-events: none; }
 
   .opening,
   .words,
   .words[data-scene],
   .words--apps {
-    inset: calc(100svh - var(--words)) var(--edge) auto;
     z-index: 1;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    justify-content: flex-start;
     gap: 0;
-    width: auto;
-    height: var(--words);
     translate: none;
   }
 
-  .opening { justify-content: flex-end; padding-bottom: 1.5rem; }
-  .opening .opening__hint { display: block; margin-top: 0.9rem; font-size: 0.95rem; opacity: 0.86; }
-  .walk--still .opening__hint { display: none; }
+  .opening .opening__hint { margin-top: 0.9rem; font-size: 0.95rem; opacity: 0.86; }
   .opening p { font-size: 1.12rem; line-height: 1.42; max-width: 24em; }
   .opening div { flex-direction: row; align-items: center; gap: 1.5rem; margin-top: 1.2rem; }
   .opening a { padding: 0.65rem 0; }
-  .words--apps li { align-items: center; padding: 0; }
-  .words--apps li a { display: block; padding: 0.6rem 0; }
 
   .words__long { display: none; }
   .words__short { display: block; }
   .words__text { animation: words-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  .words h2 { font-size: clamp(2rem, 9.4vw, 3.4rem); line-height: 0.98; margin-bottom: 0.5rem; }
+  .words h2 { line-height: 0.98; margin-bottom: 0.5rem; }
   .words p { font-size: 1.06rem; line-height: 1.4; }
   .words__row { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 1rem; margin-top: 0.9rem; }
   .words .access, .words .go { margin: 0; }
   .words .access { font-size: 0.98rem; white-space: nowrap; }
   .words .words__note { margin-top: 0.65rem; font-size: 0.88rem; line-height: 1.35; }
+  .words--apps li { align-items: center; padding: 0; }
+  .words--apps li a { display: block; padding: 0.6rem 0; }
 
   .words .go, .opening button { display: inline-flex; align-items: center; min-height: 3rem; padding: 0 1.25rem; background: #fff; color: var(--ink); font-size: 1.08rem; text-decoration: none; white-space: nowrap; }
   .words .go .words__short { display: inline; }
   .walk__stage[data-wall='ochre'] .words .go { background: #2a1404; color: #fff; }
   .walk__stage[data-wall='pale'] .words .go { background: var(--ink); color: #fff; }
 
-  .dock { justify-content: space-between; flex-wrap: nowrap; gap: 0; margin-top: auto; padding-bottom: 1.1rem; }
+  .dock { justify-content: space-between; flex-wrap: nowrap; gap: 0; }
   .dock button { position: relative; padding: 0.25rem 0; opacity: 1; }
-  .dock img { display: block; width: clamp(2.2rem, 10.4vw, 3.4rem); height: auto; border-radius: 24%; scale: 0.86; transition: scale 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .dock img { display: block; height: auto; border-radius: 24%; scale: 0.86; transition: scale 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .dock span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .dock button[aria-current] img { scale: 1.1; }
   .dock button[aria-current]::after { content: ''; position: absolute; left: 50%; bottom: -0.4rem; width: 0.38rem; height: 0.38rem; margin-left: -0.19rem; border-radius: 50%; background: #2a1404; }
+}
+
+/* The hint is about fingers. */
+@media (max-aspect-ratio: 9/10) and (pointer: coarse), (max-height: 560px) and (pointer: coarse) {
+  .opening .opening__hint { display: block; }
 }
 
 @media (max-width: 350px) {
@@ -196,7 +195,23 @@
   .words .go { padding: 0 1rem; }
 }
 
-/* Tablets held upright. */
+/* Upright */
+@media (max-aspect-ratio: 9/10) {
+  .walk__stage { --words: clamp(14.4rem, 33svh, 16.6rem); }
+  .walk__poster img { object-position: 50% 20%; }
+  .walk__stage::after { inset: calc(100svh - var(--words) - 0.6rem) 0 0; background: linear-gradient(transparent, var(--wall) 5rem); }
+
+  .opening,
+  .words,
+  .words[data-scene],
+  .words--apps { inset: calc(100svh - var(--words)) var(--edge) auto; justify-content: flex-start; width: auto; height: var(--words); }
+  .opening { justify-content: flex-end; padding-bottom: 1.5rem; }
+  .words h2 { font-size: clamp(2rem, 9.4vw, 3.4rem); }
+  .dock { margin-top: auto; padding-bottom: 1.1rem; }
+  .dock img { width: clamp(2.2rem, 10.4vw, 3.4rem); }
+}
+
+/* Upright tablets */
 @media (max-aspect-ratio: 9/10) and (min-width: 600px) {
   .walk__stage { --words: clamp(18rem, 32svh, 23rem); }
   .opening p { font-size: 1.45rem; }
@@ -208,26 +223,44 @@
   .dock { justify-content: flex-start; gap: 1.4rem; }
 }
 
-@keyframes words-in { from { opacity: 0; transform: translateY(0.7rem); } }
-
-/* ------------------------------------------------- phones held sideways */
+/* Held sideways */
 @media (max-height: 560px) and (min-aspect-ratio: 9/10) {
-  .words, .words[data-scene], .words--apps { width: min(25rem, 40vw); top: 54%; }
-  .words h2 { font-size: 1.75rem; margin-bottom: 0.6rem; }
-  .words p { font-size: 0.94rem; line-height: 1.42; }
-  .words .access { margin-top: 0.6rem; }
-  .words .go { margin-top: 0.4rem; }
-  .words .words__note, .dock { display: none; }
-  .opening { bottom: 1.2rem; }
-  .opening p { font-size: 1rem; }
+  .walk__stage { --words: clamp(16.5rem, 40vw, 23rem); }
+  .walk__poster img { object-position: 100% 30%; }
+  .walk__stage::after { inset: 0 auto 0 0; width: calc(var(--edge) + var(--words) + 4rem); background: linear-gradient(90deg, var(--wall) 60%, transparent); }
+
+  .opening,
+  .words,
+  .words[data-scene],
+  .words--apps { inset: 3.4rem auto auto var(--edge); justify-content: center; width: var(--words); height: calc(100svh - 4.2rem); }
+  .words h2 { font-size: clamp(1.7rem, 9.4svh, 2.6rem); }
+  .words p, .opening p { font-size: 1.02rem; }
+  .words .go, .opening button { min-height: 2.75rem; }
+  .dock { margin-top: 1rem; }
+  .dock img { width: clamp(2rem, 4.6vw, 2.7rem); }
 }
+
+@keyframes words-in { from { opacity: 0; transform: translateY(0.7rem); } }
 
 /* -------------------------------------------- pictures instead of the walk */
 .walk--still .walk__stage { position: relative; }
+.walk--still .opening .opening__hint { display: none; }
 
-@media (max-aspect-ratio: 9/10) {
+@media (max-aspect-ratio: 9/10), (max-height: 560px) {
   .walk--still .walk__stage::after { content: none; }
   .walk--still .walk__stage:not([data-wall='sea']) { height: auto; }
+  .walk--still .words { position: static; height: auto; }
+}
+
+@media (max-aspect-ratio: 9/10) {
   .walk--still .walk__stage:not([data-wall='sea']) .walk__poster img { position: static; height: auto; aspect-ratio: 4 / 5; }
-  .walk--still .words { position: static; height: auto; margin: 0 var(--edge); padding: 0.4rem 0 2.6rem; }
+  .walk--still .words { margin: 0 var(--edge); padding: 0.4rem 0 2.6rem; }
+}
+
+@media (max-height: 560px) and (min-aspect-ratio: 9/10) {
+  .walk--still .walk__stage:not([data-wall='sea']) { display: grid; grid-template-columns: auto minmax(0, 1fr); min-height: 100vh; }
+  .walk--still .walk__stage:not([data-wall='sea']) .walk__poster { position: relative; grid-area: 1 / 2; }
+  .walk--still .walk__stage[data-wall='ochre'] .walk__poster img,
+  .walk--still .walk__stage[data-wall='pale'] .walk__poster img { object-position: 0 50%; }
+  .walk--still .words { grid-area: 1 / 1; margin: 0 1.6rem 0 var(--edge); padding: 3.8rem 0 1.4rem; }
 }

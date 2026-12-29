@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import DOMPurify from 'dompurify';
+import { hasFinePointer } from '../hooks/useMotion';
 
 function isAllowedChatLink(value) {
   try {
@@ -100,7 +101,8 @@ export default function Chatbot() {
   useEffect(() => {
     if (isOpen) {
       document.body.classList.add('chatbot-open');
-      if (inputRef.current && window.innerWidth > 768) {
+      // On a touch screen this would push the keyboard over the answer.
+      if (inputRef.current && hasFinePointer()) {
         setTimeout(() => inputRef.current?.focus(), 300);
       }
     } else {

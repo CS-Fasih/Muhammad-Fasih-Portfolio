@@ -56,12 +56,13 @@ const shoot = async (page, name) => {
 
 const wanted = (name) => !only || only.includes(name);
 
-async function rooms(width, height, scale, suffix, quality, crop) {
+async function rooms(width, height, scale, suffix, quality, crop, names = ROOMS.map(([name]) => name)) {
+  if (!names.some(wanted)) return;
   const page = await open(width, height, scale);
-  for (const [name, u] of ROOMS.filter(([room]) => wanted(room))) {
+  for (const [name, u] of ROOMS.filter(([room]) => names.includes(room) && wanted(room))) {
     // On upright screens the opening keeps the framing of the page. The other
     // rooms are shown as 4:5 pictures there, with the words below them.
-    if (crop < 1 && name !== 'hero') await page.evaluate(([top, bottom]) => window.hall.setFrame(top, bottom), [22, height * crop - 14]);
+    if (crop < 1 && name !== 'hero') await page.evaluate(([top, bottom]) => window.hall.setFrame({ left: 0, top, bottom }), [22, height * crop - 14]);
     await page.evaluate((at) => window.hall.jump(at), u);
     await page.waitForTimeout(3000);
     save(await shoot(page, name + suffix), `hall/still-${name}${suffix}.webp`, quality, name === 'hero' ? 1 : crop);
@@ -101,6 +102,11 @@ async function preview() {
   await page.close();
 }
 
-await Promise.all([rooms(1600, 900, 1, '', 80, 1), rooms(412, 839, 2, '-tall', 80, (412 * 1.25) / 839)]);
+await Promise.all([
+  rooms(1600, 900, 1, '', 80, 1),
+  rooms(412, 839, 2, '-tall', 80, (412 * 1.25) / 839),
+  // A phone held sideways, for the opening only.
+  rooms(868, 360, 2, '-low', 80, 1, ['hero']),
+]);
 await Promise.all([pages(), preview()]);
 await browser.close();

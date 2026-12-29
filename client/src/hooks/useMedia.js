@@ -1,7 +1,10 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
-// Same condition as the "upright" rules in walk.css.
+// The same conditions as in walk.css. LOW is a phone held sideways, unless it
+// is UPRIGHT as well.
 export const UPRIGHT = '(max-aspect-ratio: 9/10)';
+export const LOW = '(max-height: 560px)';
+export const PHONE = `(max-width: 760px), ${LOW}`;
 
 export default function useMedia(query) {
   const subscribe = useCallback((notify) => {
