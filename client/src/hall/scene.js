@@ -1,0 +1,587 @@
+import {
+  BufferAttribute, BufferGeometry, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoColorSpace,
+  PerspectiveCamera, PlaneGeometry, Points, Raycaster, Scene, SphereGeometry, Texture, Vector2, Vector3,
+  WebGLRenderer, WebGLRenderTarget,
+} from 'three';
+import { loadPack, readGeometry } from './pack';
+import {
+  bakedMaterial, cityMaterial, layerMaterial, markMaterial, screenMaterial, seaMaterial, shadowMaterial, shared,
+  skyMaterial, starMaterial, waterMaterial,
+} from './materials';
+import { ASTRA, ASTRA_AT, BURPLINGS_AT, CITY_AT, DEG, FIRST_PHONE, PHONES, PHONE_ORDER, place } from './layout';
+import { tallAt, wideAt } from './path';
+
+const clamp = (value, min = 0, max = 1) => Math.min(Math.max(value, min), max);
+const smooth = (from, to, value) => {
+  const t = clamp((value - from) / (to - from));
+  return t * t * (3 - 2 * t);
+};
+
+// name, colour shown while the texture loads, and how far forward the camera
+// can be before the group is behind it.
+const ROOMS = [
+  ['F0', '#12666b', 3], ['LW', '#e6e1d7', 3], ['R1', '#a9472c', 21], ['BR', '#8c867c', 14],
+  ['R2', '#d79a4b', 63], ['PH', '#1b1d21', 52], ['R3', '#36203f', 81], ['AS', '#1b1d21', 72],
+  ['R4', '#a7c3cb', 107], ['R5', '#b3cad1', 130],
+];
+
+// Defects on the model bridge, as an inspector would outline them.
+// Points are [x, z] on the plane y.
+const MARKS = [
+  { y: 11.57, label: 'crack', anchor: [2.72, 5.36], points: [[1.02, 4.62], [1.32, 4.5], [1.72, 4.78], [2.5, 4.92], [2.62, 5.22], [2.1, 5.34], [1.9, 5.46], [1.4, 5.46], [1.12, 5.36], [1.24, 5.02]] },
+  { y: 12.2, label: 'steel', side: 'left', anchor: [4.8, 2.3], points: [[4.86, 1.3], [5.08, 0.98], [5.5, 0.98], [5.74, 1.32], [5.77, 2.02], [5.6, 2.42], [5.12, 2.46], [4.88, 2.14]] },
+];
+
+function roundedRect(width, height, radius, steps = 8) {
+  const points = [];
+  const corners = [[width / 2 - radius, height / 2 - radius, 0], [-width / 2 + radius, height / 2 - radius, 90],
+    [-width / 2 + radius, -height / 2 + radius, 180], [width / 2 - radius, -height / 2 + radius, 270]];
+  corners.forEach(([cx, cy, start]) => {
+    for (let i = 0; i <= steps; i += 1) {
+      const angle = (start + (90 * i) / steps) * DEG;
+      points.push([cx + radius * Math.cos(angle), cy + radius * Math.sin(angle)]);
+    }
+  });
+  return points;
+}
+
+// Flat rounded panel facing +z. `ratio` is the height/width of the picture:
+// a taller picture keeps its top, a wider one is cropped at the sides.
+function panel(width, height, radius) {
+  const outline = roundedRect(width, height, radius);
+  const position = [0, 0, 0];
+  const uv = [0.5, 0.5];
+  const index = [];
+  outline.forEach(([x, y], i) => {
+    position.push(x, y, 0);
+    uv.push(x / width + 0.5, y / height + 0.5);
+    index.push(0, i + 1, ((i + 1) % outline.length) + 1);
+  });
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
+  geometry.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+  geometry.setIndex(index);
+  return geometry;
+}
+
+function fitPicture(geometry, panelRatio, pictureRatio) {
+  const uv = geometry.attributes.uv;
+  for (let i = 0; i < uv.count; i += 1) {
+    if (pictureRatio > panelRatio) uv.setY(i, 1 - ((1 - uv.getY(i)) * panelRatio) / pictureRatio);
+    else uv.setX(i, 0.5 + ((uv.getX(i) - 0.5) * pictureRatio) / panelRatio);
+  }
+  uv.needsUpdate = true;
+}
+
+function outline({ points, y }, thickness = 0.045) {
+  const n = points.length;
+  const lengths = points.map((p, i) => Math.hypot(points[(i + 1) % n][0] - p[0], points[(i + 1) % n][1] - p[1]));
+  const total = lengths.reduce((sum, length) => sum + length, 0);
+  const position = [];
+  const along = [];
+  const index = [];
+  let walked = 0;
+  points.forEach((a, i) => {
+    const b = points[(i + 1) % n];
+    const dx = (b[0] - a[0]) / lengths[i];
+    const dz = (b[1] - a[1]) / lengths[i];
+    const steps = Math.max(1, Math.round(lengths[i] / 0.05));
+    for (let s = 0; s < steps; s += 1) {
+      const start = position.length / 3;
+      [s / steps, (s + 1) / steps].forEach((t) => {
+        const x = a[0] + (b[0] - a[0]) * t;
+        const z = a[1] + (b[1] - a[1]) * t;
+        [-1, 1].forEach((side) => {
+          position.push(...place(x - dz * side * thickness * 0.5, y, z + dx * side * thickness * 0.5));
+          along.push((walked + lengths[i] * t) / total);
+        });
+      });
+      index.push(start, start + 1, start + 2, start + 1, start + 3, start + 2);
+    }
+    walked += lengths[i];
+  });
+  const start = position.length / 3;
+  points.forEach(([x, z]) => { position.push(...place(x, y + 0.004, z)); along.push(2); });
+  for (let i = 1; i < n - 1; i += 1) index.push(start, start + i, start + i + 1);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
+  geometry.setAttribute('along', new BufferAttribute(new Float32Array(along), 1));
+  geometry.setIndex(index);
+  return geometry;
+}
+
+function starField() {
+  // Fixed pseudo-random sequence, so the sky is the same on every visit.
+  let seed = 11;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const position = [];
+  const size = [];
+  const phase = [];
+  while (size.length < 340) {
+    const wall = random();
+    const height = 9.6 - 7.6 * random() ** 1.7;
+    let point = null;
+    if (wall < 0.5) {
+      const x = -8.9 + 17.8 * random();
+      if (Math.hypot(x, height - 3.35) > 4.45) point = [x, 78.94, height];
+    } else if (wall < 0.72) point = [-8.95, 63 + 15.5 * random(), height];
+    else if (wall < 0.94) point = [8.95, 63 + 15.5 * random(), height];
+    else point = [-8.8 + 17.6 * random(), 63 + 15.5 * random(), 9.75];
+    if (point) {
+      position.push(...place(...point));
+      size.push(0.018 + 0.05 * random() ** 4);
+      phase.push(random());
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
+  geometry.setAttribute('size', new BufferAttribute(new Float32Array(size), 1));
+  geometry.setAttribute('phase', new BufferAttribute(new Float32Array(phase), 1));
+  return geometry;
+}
+
+// Seven sizes, smallest to largest, posed as a group: [size id, x, y, scale].
+const CREW = [[7, 0.05, 77.6, 0.98], [5, -2.0, 77.2, 0.78], [6, 2.12, 77.2, 0.78], [3, -1.3, 75.9, 0.56], [4, 1.34, 75.9, 0.56], [2, -0.42, 75.2, 0.46], [1, 0.52, 75.1, 0.4]];
+
+export default function createHall({ canvas, base = '/hall/', onReady, onError }) {
+  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.info.autoReset = true;
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(40, 1, 0.05, 4000);
+  camera.rotation.order = 'YXZ';
+  const raycaster = new Raycaster();
+  const abort = new AbortController();
+  const small = Math.min(window.innerWidth, window.innerHeight) < 700;
+
+  const size = { width: 1, height: 1, ratio: 1 };
+  const view = { u: 0, target: 0, px: 0, py: 0, tx: 0, ty: 0 };
+  const pose = {};
+  const labels = new Map();
+  const disposables = [];
+  let tall = false;
+  let dirty = true;
+  let running = false;
+  let disposed = false;
+  let previous = 0;
+  let lastDraw = 0;
+  let slowFrames = 0;
+
+  // ---------------------------------------------------------------- pictures
+  const loadPicture = (url) => new Promise((resolve, reject) => {
+    const image = new Image();
+    image.decoding = 'async';
+    image.onload = () => {
+      const texture = new Texture(image);
+      texture.colorSpace = NoColorSpace;
+      texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      texture.minFilter = LinearMipmapLinearFilter;
+      texture.magFilter = LinearFilter;
+      texture.needsUpdate = true;
+      disposables.push(texture);
+      resolve(texture);
+    };
+    image.onerror = () => reject(new Error(`Could not load ${url}`));
+    image.src = url;
+  });
+
+  const fades = new Set();
+  const dress = async (material, url) => {
+    const texture = await loadPicture(url).catch(() => null);
+    if (disposed || !texture) return null;
+    renderer.initTexture(texture);
+    material.uniforms.map.value = texture;
+    fades.add(material);
+    dirty = true;
+    return texture;
+  };
+  const baked = (name) => `${base}${name}${small ? '_s' : ''}.webp`;
+
+  // ------------------------------------------------------- sky, sea and water
+  const add = (object, order = 0) => {
+    object.renderOrder = order;
+    scene.add(object);
+    return object;
+  };
+  const sky = add(new Mesh(new SphereGeometry(1, 32, 24), skyMaterial()), -10);
+  sky.frustumCulled = false;
+  const sea = add(new Mesh(new PlaneGeometry(6000, 6000), seaMaterial()), -5);
+  sea.rotation.x = -Math.PI / 2;
+  sea.position.y = -3;
+
+  const mirrorTarget = new WebGLRenderTarget(8, 8, { samples: 0 });
+  disposables.push(mirrorTarget);
+  const water = add(new Mesh(new PlaneGeometry(160, 58.7), waterMaterial(mirrorTarget.texture)), 1);
+  water.rotation.x = -Math.PI / 2;
+  water.position.set(0, -0.03, 1.3 + 58.7 / 2);
+  const mirrorCamera = new PerspectiveCamera();
+  mirrorCamera.matrixAutoUpdate = false;
+  mirrorCamera.matrixWorldAutoUpdate = false;
+  const flip = new Matrix4().set(1, 0, 0, 0, 0, -1, 0, -0.06, 0, 0, 1, 0, 0, 0, 0, 1);
+
+  // ------------------------------------------------------------------- rooms
+  const rooms = new Map();
+  ROOMS.forEach(([name, flat, until]) => rooms.set(name, { material: bakedMaterial(flat), until, mesh: null }));
+  const city = { material: cityMaterial(), mesh: null };
+
+  const mount = (name, geometry, material, until) => {
+    if (!geometry) return null;
+    const mesh = add(new Mesh(geometry, material));
+    mesh.userData.until = until;
+    return mesh;
+  };
+
+  // ------------------------------------------------------------ phone screens
+  const phoneScreens = PHONE_ORDER.map((slug, index) => {
+    const width = PHONES.w - 0.11;
+    const height = PHONES.h - 0.11;
+    const geometry = panel(width, height, 0.22);
+    const mesh = add(new Mesh(geometry, screenMaterial()));
+    const angle = PHONES.rot * DEG;
+    const lift = PHONES.t / 2 + 0.004;
+    const y = PHONES.y0 + index * PHONES.dy;
+    mesh.position.set(...place(PHONES.x + Math.sin(angle) * lift, y - Math.cos(angle) * lift, PHONES.h / 2));
+    mesh.rotation.y = angle;
+    mesh.userData = { slug, until: y + 2, ratio: height / width };
+    return mesh;
+  });
+
+  // ------------------------------------------------------------ Astra, layered
+  const astra = new Group();
+  const astraWidth = ASTRA.h / 2.14 - 0.12;
+  const astraHeight = ASTRA.h - 0.12;
+  astra.position.set(...place(ASTRA.x, ASTRA.y, ASTRA.base + ASTRA.h / 2));
+  astra.rotation.y = ASTRA.rot * DEG;
+  astra.userData = { slug: 'astra-launcher', until: ASTRA.y + 1.5 };
+  add(astra);
+  const wallpaper = new Mesh(panel(astraWidth, astraHeight, 0.24), screenMaterial('#3c3f95'));
+  wallpaper.position.z = 0.096;
+  astra.add(wallpaper);
+  // Each layer: file, how far it travels, whether it shows as a glass sheet.
+  const LAYERS = [['astra-search', 0.5], ['astra-dock', 0.95], ['astra-icons', 1.4], ['astra-clock', 1.85]];
+  const layers = LAYERS.map(([file, travel], index) => {
+    const material = layerMaterial();
+    material.uniforms.uSize.value.set(astraWidth, astraHeight);
+    material.uniforms.uRadius.value = 0.24;
+    const mesh = new Mesh(new PlaneGeometry(astraWidth, astraHeight), material);
+    mesh.renderOrder = 5 + index;
+    mesh.position.z = 0.1 + index * 0.002;
+    astra.add(mesh);
+    return { mesh, material, file, travel, rest: mesh.position.z };
+  });
+
+  const stars = add(new Points(starField(), starMaterial()), 3);
+
+  // --------------------------------------------------------- marks on the bridge
+  const marks = MARKS.map((mark) => {
+    const mesh = add(new Mesh(outline(mark), markMaterial('#ffd21f')), 4);
+    mesh.userData.until = 14;
+    return { ...mark, mesh, at: new Vector3(...place(mark.anchor[0], mark.y, mark.anchor[1])) };
+  });
+
+  // ------------------------------------------------------------------ the crew
+  const crew = CREW.map(([id, x, y, scale], index) => {
+    const material = bakedMaterial('#6f5a8f');
+    const group = new Group();
+    group.position.set(...place(x, y, 0.004));
+    const shadow = new Mesh(new PlaneGeometry(2.7, 1.9), shadowMaterial());
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.renderOrder = 2;
+    group.add(shadow);
+    group.scale.setScalar(scale);
+    group.visible = false;
+    group.userData.until = y + 1;
+    add(group);
+    return { id, material, group, shadow, mesh: null, wait: 0.05 + (CREW.length - 1 - index) * 0.07, time: -1 };
+  });
+
+  // ------------------------------------------------------------------ loading
+  const ignoreAbort = (error) => {
+    if (!disposed && error.name !== 'AbortError') onError?.(error);
+  };
+
+  const showRoom = (pack, name) => {
+    const room = rooms.get(name);
+    room.mesh = mount(name, readGeometry(pack, name), room.material, room.until);
+  };
+
+  let tallPack = null;
+  const wantTall = () => size.width / size.height < 0.9;
+  const chooseFacade = async () => {
+    // Upright screens carry the name on two lines, with its own shadows.
+    const upright = wantTall();
+    if (upright && !tallPack) tallPack = await loadPack(`${base}tall.pack`, abort.signal);
+    return upright;
+  };
+
+  async function load() {
+    const shell = await loadPack(`${base}shell.pack`, abort.signal);
+    const upright = await chooseFacade();
+    if (disposed) return;
+    if (upright) {
+      rooms.get('F0').mesh = mount('F0', readGeometry(tallPack, 'F0_p'), rooms.get('F0').material, 3);
+      rooms.get('LW').mesh = mount('LW', readGeometry(tallPack, 'LP_p'), rooms.get('LW').material, 3);
+    } else {
+      showRoom(shell, 'F0');
+      showRoom(shell, 'LW');
+    }
+    ['R1', 'BR', 'R2', 'PH', 'R3', 'AS', 'R4', 'R5'].forEach((name) => showRoom(shell, name));
+
+    const screen = (index) => {
+      const mesh = phoneScreens[index];
+      return dress(mesh.material, `${base}app-${mesh.userData.slug}.webp`).then((texture) => {
+        if (texture) fitPicture(mesh.geometry, mesh.userData.ratio, texture.image.height / texture.image.width);
+      });
+    };
+
+    // What the first view needs.
+    await Promise.all([
+      dress(rooms.get('F0').material, baked(upright ? 'F0_p' : 'F0')),
+      dress(rooms.get('LW').material, baked(upright ? 'LP_p' : 'LW')),
+      dress(rooms.get('R1').material, baked('R1')),
+      dress(rooms.get('BR').material, baked('BR')),
+      dress(rooms.get('R2').material, baked('R2')),
+      screen(0),
+    ]);
+    if (disposed) return;
+    fades.forEach((material) => { material.uniforms.uReady.value = 1; });
+    fades.clear();
+    dirty = true;
+    onReady?.();
+
+    // Then the rest, in walking order.
+    await dress(rooms.get('PH').material, baked('PH'));
+    await Promise.all(phoneScreens.slice(1).map((_mesh, index) => screen(index + 1)));
+    await Promise.all([
+      dress(rooms.get('R3').material, baked('R3')),
+      dress(rooms.get('AS').material, baked('AS')),
+      dress(wallpaper.material, `${base}astra-wall.webp`),
+      ...layers.map((layer) => dress(layer.material, `${base}${layer.file}.webp`)),
+    ]);
+    const [monsters, cityPack] = await Promise.all([
+      loadPack(`${base}monsters.pack`, abort.signal),
+      loadPack(`${base}city.pack`, abort.signal),
+    ]);
+    if (disposed) return;
+    crew.forEach((member) => {
+      member.mesh = new Mesh(readGeometry(monsters, `MO_${member.id}`), member.material);
+      member.group.add(member.mesh);
+    });
+    city.mesh = mount('CT', readGeometry(cityPack, 'CT'), city.material, 103);
+    dirty = true;
+    await Promise.all([
+      ...crew.map((member) => dress(member.material, `${base}MO_${member.id}.webp`)),
+      dress(rooms.get('R4').material, baked('R4')),
+      dress(rooms.get('R5').material, baked('R5')),
+      dress(city.material, baked('CT')),
+    ]);
+  }
+
+  // ------------------------------------------------------------------- camera
+  const aim = (target) => {
+    const keys = tall ? tallAt : wideAt;
+    keys(view.u, pose);
+    const aspect = size.width / size.height;
+    // Landscape keys give a vertical angle at 16:9; narrower windows keep the
+    // same width instead. Upright keys give the horizontal angle.
+    const half = Math.tan((pose.fov * DEG) / 2);
+    const vertical = tall ? half / aspect : Math.max(half, (half * 1.62) / aspect);
+    target.fov = (Math.atan(vertical) * 2) / DEG;
+    target.aspect = aspect;
+    const sway = tall ? 0.12 : 0.34;
+    target.position.set(...place(pose.x + view.px * sway, pose.y, pose.z - view.py * sway * 0.35));
+    target.rotation.set(pose.pitch * DEG, -(pose.yaw - view.px * 0.7) * DEG, 0);
+    target.updateProjectionMatrix();
+    target.projectionMatrix.elements[8] = -pose.sx * clamp((aspect - 1) / 0.6);
+    target.projectionMatrix.elements[9] = -pose.hy;
+    target.projectionMatrixInverse.copy(target.projectionMatrix).invert();
+    target.updateMatrixWorld();
+  };
+
+  // ---------------------------------------------------------------- animation
+  const animate = (dt) => {
+    const { u } = view;
+    shared.uTime.value += dt;
+    sky.position.copy(camera.position);
+
+    fades.forEach((material) => {
+      const ready = material.uniforms.uReady;
+      ready.value = Math.min(1, ready.value + dt * 3);
+      if (ready.value === 1) fades.delete(material);
+    });
+
+    const outline0 = smooth(0.72, 1.12, u);
+    marks.forEach((mark, index) => { mark.mesh.material.uniforms.uDraw.value = smooth(index * 0.3, 0.7 + index * 0.3, outline0); });
+
+    const open = smooth(ASTRA_AT + 0.14, ASTRA_AT + 0.46, u) * (1 - smooth(ASTRA_AT + 0.74, ASTRA_AT + 0.98, u));
+    layers.forEach(({ mesh, material, travel, rest }) => {
+      mesh.position.z = rest + travel * open;
+      material.uniforms.uSheet.value = smooth(0.02, 0.3, open);
+    });
+
+    const show = u > BURPLINGS_AT - 0.14;
+    crew.forEach((member, index) => {
+      if (!show) member.time = -1;
+      else if (member.time < 0) member.time = 0;
+      else member.time += dt;
+      const t = member.time - member.wait;
+      member.group.visible = t > 0;
+      if (t <= 0) return;
+      // A springy jump out of the floor, then slow breathing.
+      const spring = 1 - Math.exp(-6 * t) * Math.cos(15 * t);
+      const breath = Math.sin(shared.uTime.value * 2.1 + index * 1.7) * 0.018;
+      const stretch = spring + breath;
+      if (member.mesh) member.mesh.scale.set(1 / Math.sqrt(Math.max(stretch, 0.2)), Math.max(stretch, 0.01), 1 / Math.sqrt(Math.max(stretch, 0.2)));
+      member.shadow.material.uniforms.uAlpha.value = clamp(t * 4);
+    });
+
+    const scan = city.material.uniforms.uScan;
+    scan.value = -0.05 + 1.15 * smooth(CITY_AT + 0.16, CITY_AT + 0.62, u);
+    stars.visible = u > ASTRA_AT - 1.2 && u < CITY_AT + 0.1;
+  };
+
+  const alive = () => {
+    const { u } = view;
+    if (fades.size) return true;
+    if (u < 1.05) return true;
+    return u > ASTRA_AT - 0.6 && u < CITY_AT + 0.1;
+  };
+
+  const project = new Vector3();
+  const placeLabels = () => {
+    marks.forEach((mark) => {
+      const element = labels.get(mark.label);
+      if (!element) return;
+      project.copy(mark.at).project(camera);
+      const visible = mark.mesh.material.uniforms.uDraw.value > 0.85 && view.u < 1.98 && Math.abs(project.x) < 0.98;
+      element.style.opacity = visible ? 1 : 0;
+      const shift = mark.side === 'left' ? ' translateX(calc(-100% - 1rem))' : '';
+      element.style.transform = `translate(${((project.x + 1) / 2) * size.width}px, ${((1 - project.y) / 2) * size.height}px)${shift}`;
+    });
+  };
+
+  const cull = (from) => {
+    const forward = -from.position.z;
+    scene.children.forEach((child) => {
+      const { until } = child.userData;
+      if (until !== undefined && !crew.some((member) => member.group === child)) child.visible = forward < until;
+    });
+  };
+
+  const draw = () => {
+    cull(camera);
+    const forward = -camera.position.z;
+    water.visible = forward < 0.6;
+    if (water.visible) {
+      mirrorCamera.projectionMatrix.copy(camera.projectionMatrix);
+      mirrorCamera.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+      mirrorCamera.matrixWorld.copy(flip).multiply(camera.matrixWorld);
+      mirrorCamera.matrixWorldInverse.copy(mirrorCamera.matrixWorld).invert();
+      water.visible = false;
+      sea.visible = false;
+      renderer.setRenderTarget(mirrorTarget);
+      renderer.render(scene, mirrorCamera);
+      renderer.setRenderTarget(null);
+      water.visible = true;
+      sea.visible = true;
+    }
+    renderer.render(scene, camera);
+  };
+
+  const resize = () => {
+    const bounds = canvas.parentElement.getBoundingClientRect();
+    size.width = Math.max(1, Math.round(bounds.width));
+    size.height = Math.max(1, Math.round(bounds.height));
+    renderer.setPixelRatio(size.ratio);
+    renderer.setSize(size.width, size.height, false);
+    const pixels = renderer.getDrawingBufferSize(new Vector2());
+    mirrorTarget.setSize(Math.round(pixels.x * 0.5), Math.round(pixels.y * 0.5));
+    water.material.uniforms.uView.value.copy(pixels);
+    stars.material.uniforms.uScale.value = pixels.y;
+    tall = wantTall();
+    dirty = true;
+  };
+
+  const tick = (now) => {
+    const dt = Math.min((now - previous) / 1000 || 0.016, 0.1);
+    previous = now;
+    const ease = 1 - Math.exp(-dt * 7.5);
+    const move = view.target - view.u;
+    view.u += Math.abs(move) < 1e-4 ? move : move * ease;
+    view.px += (view.tx - view.px) * (1 - Math.exp(-dt * 4));
+    view.py += (view.ty - view.py) * (1 - Math.exp(-dt * 4));
+    const swaying = Math.abs(view.tx - view.px) + Math.abs(view.ty - view.py) > 0.002;
+    const moving = Math.abs(move) > 1e-4 || swaying || dirty;
+    // Water, stars and monsters do not need every frame.
+    if (!moving && !(alive() && now - lastDraw > 30)) return;
+    animate(moving ? dt : (now - lastDraw) / 1000);
+    aim(camera);
+    draw();
+    placeLabels();
+    dirty = false;
+    lastDraw = now;
+
+    // Step the resolution down on devices that cannot keep up.
+    slowFrames = dt > 0.034 && moving ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+    if (slowFrames > 40 && size.ratio > 1) {
+      size.ratio = Math.max(1, size.ratio - 0.35);
+      slowFrames = 0;
+      resize();
+    }
+  };
+
+  size.ratio = Math.min(window.devicePixelRatio || 1, small ? 1.75 : 2);
+  resize();
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas.parentElement);
+  load().catch(ignoreAbort);
+
+  const pointer = new Vector2();
+  return {
+    camera,
+    setTarget(u) { view.target = u; },
+    jump(u) { view.target = u; view.u = u; dirty = true; },
+    setPointer(x, y) { view.tx = x; view.ty = y; },
+    setLabel(name, element) {
+      if (element) labels.set(name, element);
+      else labels.delete(name);
+      dirty = true;
+    },
+    // Which app stands under the pointer, if any.
+    hit(x, y) {
+      if (view.u < FIRST_PHONE - 0.2 || view.u > BURPLINGS_AT - 0.1) return null;
+      raycaster.setFromCamera(pointer.set(x, y), camera);
+      const [first] = raycaster.intersectObjects([...phoneScreens.filter((mesh) => mesh.visible), wallpaper], false);
+      if (!first) return null;
+      return first.object.userData.slug ?? 'astra-launcher';
+    },
+    start() {
+      if (running) return;
+      running = true;
+      previous = performance.now();
+      dirty = true;
+      renderer.setAnimationLoop(tick);
+    },
+    stop() {
+      if (!running) return;
+      running = false;
+      renderer.setAnimationLoop(null);
+    },
+    draw,
+    dispose() {
+      disposed = true;
+      abort.abort();
+      observer.disconnect();
+      renderer.setAnimationLoop(null);
+      scene.traverse((object) => {
+        object.geometry?.dispose();
+        object.material?.dispose();
+      });
+      disposables.forEach((item) => item.dispose());
+      renderer.dispose();
+      renderer.forceContextLoss();
+    },
+  };
+}

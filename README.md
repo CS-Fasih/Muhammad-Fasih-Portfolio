@@ -1,6 +1,6 @@
-# Muhammad Fasih — Portfolio
+# Muhammad Fasih, portfolio
 
-A responsive React portfolio with an editorial dark design: one typeface, hairline rules, a single red accent, a live point-cloud figure, and hand-drawn SVG diagrams for each featured project. The site includes the original single-page portfolio, a public activity feed, a private activity dashboard, serverless API routes, MongoDB Atlas persistence, signed Cloudinary image uploads, and the existing portfolio chatbot.
+The homepage is a building you walk through. Scrolling moves a camera through round doorways into coloured rooms, and each room shows real work: a bridge inspected in VR, seven Android apps standing as phones, a launcher taken apart in layers, a crew of monsters, a city read from above. Below the walk is an index of every project, with the real screenshots on their own pages. The site also has an activity feed with a private dashboard, a contact form and a chat assistant.
 
 **Live:** [muhammadfasih.vercel.app](https://muhammadfasih.vercel.app)
 
@@ -8,7 +8,8 @@ A responsive React portfolio with an editorial dark design: one typeface, hairli
 
 | Route | Purpose |
 |---|---|
-| `/` | Portfolio homepage |
+| `/` | The walk, every project, experience, about, contact |
+| `/work/:slug` | One project with its screenshots |
 | `/activity` | Published activity feed |
 | `/admin/login` | Private administrator sign-in |
 | `/admin/activity` | Authenticated activity management |
@@ -19,7 +20,8 @@ The public navbar never exposes the admin routes.
 
 | Layer | Technology |
 |---|---|
-| Frontend | React, Vite, React Router, Vanilla CSS |
+| Frontend | React, Vite, React Router, three.js, plain CSS |
+| 3D scene | Modelled and lit in Blender with Python, see `tools/hall/` |
 | API | Node.js serverless functions under `api/` |
 | Database | MongoDB Atlas with Mongoose |
 | Authentication | bcrypt password verification and an HttpOnly JWT cookie |
@@ -129,16 +131,16 @@ npm --prefix client run build
 
 1. Open `/admin/login` and sign in with `ADMIN_EMAIL` and the original password whose hash was configured.
 2. The server verifies the password with bcrypt and stores the signed session in an HttpOnly cookie. A direct visit to `/admin/activity` without a valid session redirects to login, and all write APIs independently enforce authentication.
-3. In the dashboard, choose **Create Activity**, complete the required title, content, category, and activity date fields, then optionally add metadata, tags, links, and up to four images with alt text.
+3. In the dashboard, choose **Create post**, complete the required title, content, category, and activity date fields, then optionally add metadata, tags, links, and up to four images with alt text.
 4. Select **Published** to show the first post immediately, or save it as a draft for later. Submit once and wait for the success state before navigating away.
-5. Use the dashboard to edit, publish/unpublish, feature/unfeature, or delete posts, and use **Logout** when finished.
+5. Use the dashboard to edit, publish/unpublish, feature/unfeature, or delete posts, and use **Sign out** when finished.
 
 ## Public feed behavior
 
 - The public API returns published posts only; drafts remain visible only in the authenticated dashboard.
 - Results are filtered on the server by category and loaded six at a time rather than downloading every post.
 - Ordering is featured posts first, then activity date descending, then creation date descending.
-- **Load More** appends the next page. The feed also provides loading, retryable error, and “No activities published yet.” empty states.
+- **Show more** appends the next page. The feed also has loading, error and empty states.
 - Each post has a stable direct activity link. Sharing uses the Web Share API when available and otherwise copies the link to the clipboard.
 - Content is rendered as plain text with preserved line breaks. Arbitrary post HTML is not stored or rendered.
 
@@ -172,18 +174,34 @@ Vercel rewrites non-API browser routes to the React entry point while keeping `/
 .
 ├── api/                 # Vercel serverless API functions
 ├── client/              # React/Vite application
+│   ├── public/
+│   │   ├── hall/        # 3D scene: geometry (.bin), baked light and pictures (.webp)
+│   │   └── work/        # Project screenshots and app icons
 │   └── src/
-│       ├── components/  # Shared and activity UI
-│       ├── data/        # Homepage content (profile.js, projects.js, otherProjects.js, certifications.js)
-│       ├── styles/      # portfolio.css: homepage, navbar, and footer design system
-│       ├── pages/       # Home, activity, login, and admin pages
-│       └── index.css    # Base tokens, chatbot, activity, and admin styles
+│       ├── components/  # Walk, project index, experience, about, contact, chat, activity UI
+│       ├── data/        # All homepage text: profile.js, projects.js, certifications.js
+│       ├── hall/        # The three.js scene: layout, camera path, shaders, loader
+│       ├── hooks/       # Page title, motion and pointer checks
+│       ├── styles/      # walk.css, page.css, chat.css, activity.css, admin.css
+│       ├── pages/       # Home, project, activity, login and admin pages
+│       └── index.css    # Colours, type and shared rules
 ├── lib/                 # Database, authentication, validation, Cloudinary
 ├── models/              # Mongoose models
 ├── resume/              # LaTeX source and PDF of the resume
+├── tools/hall/          # Blender scripts that build and light the 3D scene
 ├── .env.example         # Placeholder server environment variables
 └── vercel.json          # Build, headers, API, and SPA route handling
 ```
+
+## Changing the content
+
+- **Projects:** edit `client/src/data/projects.js`. `access: 'private'` shows a lock and "Private", `access: 'open'` needs a `repo` link. Give a project a `page` and it gets its own address at `/work/<slug>`.
+- **Experience, about, contact details:** edit `client/src/data/profile.js`.
+- **Chat assistant:** it answers from the prompt in `api/chat.js`. `data.md` is the readable copy of the same facts. Update both when projects or roles change.
+
+## The 3D scene
+
+`tools/hall/README.md` explains how the building is made and how to bake it again. Visitors who asked their device for less motion or less data see the same rooms as pictures instead, and so does any browser without WebGL.
 
 ## Resume
 
@@ -199,6 +217,6 @@ The site links to `client/public/Muhammad_Fasih_Resume.pdf`, so copy the new PDF
 
 ## Author
 
-**Muhammad Fasih** — [GitHub](https://github.com/CS-Fasih) · [LinkedIn](https://linkedin.com/in/muhammad-fasih-19f) · [Email](mailto:muhammadfasih146@gmail.com)
+**Muhammad Fasih**: [GitHub](https://github.com/CS-Fasih), [LinkedIn](https://linkedin.com/in/muhammad-fasih-19f), [Email](mailto:muhammadfasih146@gmail.com)
 
 © 2026 Muhammad Fasih. All rights reserved.

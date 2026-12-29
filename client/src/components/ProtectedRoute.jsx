@@ -33,7 +33,7 @@ export default function ProtectedRoute({ children }) {
       <main className="admin-gate" aria-busy="true">
         <div className="admin-gate__panel">
           <span className="admin-spinner" aria-hidden="true" />
-          <p role="status">Checking your session…</p>
+          <p role="status">Checking your session</p>
         </div>
       </main>
     );
@@ -47,7 +47,7 @@ export default function ProtectedRoute({ children }) {
     return (
       <main className="admin-gate">
         <div className="admin-gate__panel" role="alert">
-          <h1>Unable to verify session</h1>
+          <h1>Could not check your session</h1>
           <p>{errorMessage}</p>
           <button
             className="btn-primary"
@@ -58,7 +58,7 @@ export default function ProtectedRoute({ children }) {
               setAttempt((value) => value + 1);
             }}
           >
-            Try Again
+            Try again
           </button>
         </div>
       </main>

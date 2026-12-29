@@ -70,16 +70,15 @@ export default function AdminLoginPage() {
     <main className="admin-login">
       <section className="admin-login__panel" aria-labelledby="admin-login-title">
         <Link className="admin-login__brand" to="/" aria-label="Muhammad Fasih homepage">
-          Muhammad <span>Fasih</span>
+          Muhammad Fasih
         </Link>
-        <p className="admin-login__eyebrow">Private access</p>
-        <h1 id="admin-login-title">Activity Admin</h1>
-        <p className="admin-login__intro">Sign in to publish and manage portfolio activity.</p>
+        <h1 id="admin-login-title">Sign in</h1>
+        <p className="admin-login__intro">This page is for publishing posts on the Activity page.</p>
 
         {status === 'checking' ? (
           <div className="admin-login__checking" aria-busy="true">
             <span className="admin-spinner" aria-hidden="true" />
-            <p role="status">Checking your session…</p>
+            <p role="status">Checking your session</p>
           </div>
         ) : (
           <form className="admin-login__form" onSubmit={handleSubmit} noValidate>
@@ -114,12 +113,12 @@ export default function AdminLoginPage() {
             </p>
 
             <button className="btn-primary admin-login__submit" type="submit" disabled={status === 'submitting'}>
-              {status === 'submitting' ? 'Signing In…' : 'Sign In'}
+              {status === 'submitting' ? 'Signing in' : 'Sign in'}
             </button>
           </form>
         )}
 
-        <Link className="admin-login__back" to="/activity">← Back to public activity</Link>
+        <Link className="admin-login__back" to="/activity">Back to the Activity page</Link>
       </section>
     </main>
   );

@@ -4,7 +4,7 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import ActivityCard from '../components/ActivityCard';
 import ActivityFilters from '../components/ActivityFilters';
-import ScrollToTop from '../components/ScrollToTop';
+import Chatbot from '../components/Chatbot';
 import useDocumentMetadata from '../hooks/useDocumentMetadata';
 import { apiRequest } from '../lib/api';
 import { activityKey } from '../lib/activity';
@@ -25,13 +25,8 @@ function ActivitySkeletons() {
     <div className="activity-feed__skeletons" aria-hidden="true">
       {[0, 1, 2].map((item) => (
         <div className="activity-skeleton" key={item}>
-          <div className="activity-skeleton__header">
-            <span className="activity-skeleton__avatar" />
-            <span className="activity-skeleton__line activity-skeleton__line--short" />
-          </div>
-          <span className="activity-skeleton__line activity-skeleton__line--title" />
-          <span className="activity-skeleton__line" />
-          <span className="activity-skeleton__line activity-skeleton__line--medium" />
+          <span />
+          <div><span /><span /><span /></div>
         </div>
       ))}
     </div>
@@ -40,8 +35,8 @@ function ActivitySkeletons() {
 
 export default function ActivityPage() {
   useDocumentMetadata(
-    'Muhammad Fasih | My Activity',
-    'Updates on what Muhammad Fasih is building, learning, attending, and achieving.',
+    'Activity | Muhammad Fasih',
+    'What Muhammad Fasih is building, learning and attending, newest first.',
   );
 
   const location = useLocation();
@@ -59,11 +54,6 @@ export default function ActivityPage() {
   const activeRequest = useRef(null);
   const requestSequence = useRef(0);
   const fetchedDeepLinks = useRef(new Set());
-
-  useEffect(() => {
-    document.body.classList.add('theme-dark');
-    return () => document.body.classList.remove('theme-dark');
-  }, []);
 
   const loadActivities = useCallback(async (category, requestedPage, append = false) => {
     activeRequest.current?.abort();
@@ -176,20 +166,12 @@ export default function ActivityPage() {
   const retry = () => loadActivities(selectedCategory, 1);
 
   return (
-    <div className="site">
+    <>
       <Navbar />
-      <main className="activity-page container">
+      <main className="activity-page">
         <header className="activity-page__header">
-          <div className="activity-page__meta">
-            <span>Notes and updates</span>
-            <span>Karachi, Pakistan</span>
-          </div>
-          <h1 className="activity-page__title">
-            <span className="hero__line"><span>Activity</span></span>
-          </h1>
-          <p className="activity-page__intro">
-            Short notes on what I am building, learning, attending and finishing.
-          </p>
+          <h1>Activity</h1>
+          <p>What I am building, learning and attending, newest first.</p>
         </header>
 
         <section className="activity-page__content" aria-labelledby="activity-feed-title">
@@ -207,23 +189,27 @@ export default function ActivityPage() {
           <div className="activity-feed" aria-busy={feedStatus === 'loading' || isLoadingMore}>
             {feedStatus === 'loading' && (
               <>
-                <p className="sr-only" role="status">Loading activities…</p>
+                <p className="sr-only" role="status">Loading activities</p>
                 <ActivitySkeletons />
               </>
             )}
 
             {feedStatus === 'error' && (
               <div className="activity-feed__state" role="alert">
-                <h3>The feed could not be loaded</h3>
+                <h3>The posts did not load</h3>
                 <p>{errorMessage}</p>
-                <button type="button" className="text-link" onClick={retry}>Try again</button>
+                <button type="button" className="btn-primary" onClick={retry}>Try again</button>
               </div>
             )}
 
             {feedStatus === 'success' && activities.length === 0 && (
-              <div className="activity-feed__state activity-feed__state--empty">
-                <h3>Nothing posted yet</h3>
-                <p>New updates will show up here.</p>
+              <div className="activity-feed__state">
+                <h3>Nothing here yet</h3>
+                <p>
+                  {selectedCategory === 'all'
+                    ? 'New posts will show up on this page.'
+                    : 'There are no posts of this kind. Choose All to see the rest.'}
+                </p>
               </div>
             )}
 
@@ -242,19 +228,19 @@ export default function ActivityPage() {
                 <div className="activity-feed__pagination">
                   <p className="activity-feed__count" aria-live="polite">
                     Showing {Math.min(activities.length, total || activities.length)}
-                    {total > 0 ? ` of ${total}` : ''} activities
+                    {total > 0 ? ` of ${total}` : ''} posts
                   </p>
                   {hasMore && (
                     <button
-                      className="button activity-feed__load-more"
+                      className="btn-secondary activity-feed__load-more"
                       type="button"
                       disabled={isLoadingMore}
                       onClick={() => loadActivities(selectedCategory, page + 1, true)}
                     >
-                      {isLoadingMore ? 'Loading' : 'Load more'}
+                      {isLoadingMore ? 'Loading' : 'Show more'}
                     </button>
                   )}
-                  {isLoadingMore && <span className="sr-only" role="status">Loading more activities…</span>}
+                  {isLoadingMore && <span className="sr-only" role="status">Loading more activities</span>}
                   {errorMessage && isLoadingMore === false && hasMore && (
                     <p className="activity-feed__load-error" role="alert">{errorMessage}</p>
                   )}
@@ -265,7 +251,7 @@ export default function ActivityPage() {
         </section>
       </main>
       <Footer />
-      <ScrollToTop />
-    </div>
+      <Chatbot />
+    </>
   );
 }

@@ -1,77 +1,34 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { contactLinks } from '../data/profile';
 
-const sections = [
-  { id: 'about', label: 'About' },
-  { id: 'experience', label: 'Experience' },
-  { id: 'work', label: 'Work' },
-  { id: 'certifications', label: 'Certifications' },
-  { id: 'contact', label: 'Contact' },
+const LINKS = [
+  { to: '/#work', label: 'Projects' },
+  { to: '/#experience', label: 'Experience' },
+  { to: '/activity', label: 'Activity' },
+  { to: '/#contact', label: 'Contact' },
 ];
 
-const scrollToSection = (sectionId, behavior = 'smooth') => {
-  const section = document.getElementById(sectionId);
-  if (!section) return false;
-  window.scrollTo({ top: Math.max(section.offsetTop - 64, 0), behavior });
-  return true;
-};
-
-export default function Navbar() {
-  const location = useLocation();
-  const isHomePage = location.pathname === '/';
-  const isActivityPage = location.pathname === '/activity';
-  const menuButtonRef = useRef(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState('');
-  const [scrolled, setScrolled] = useState(false);
-  const [hidden, setHidden] = useState(false);
+// `over` lets the bar sit on top of the walk-through and take the colour of
+// whichever wall is behind it.
+export default function Navbar({ over = false }) {
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  const [solid, setSolid] = useState(!over);
+  const [named, setNamed] = useState(!over);
+  const buttonRef = useRef(null);
 
   useEffect(() => {
-    document.body.classList.toggle('mobile-menu-open', menuOpen);
-
-    const handleEscape = (event) => {
-      if (event.key === 'Escape' && menuOpen) {
-        setMenuOpen(false);
-        window.requestAnimationFrame(() => menuButtonRef.current?.focus());
-      }
-    };
-
-    document.addEventListener('keydown', handleEscape);
-    return () => {
-      document.body.classList.remove('mobile-menu-open');
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [menuOpen]);
-
-  // Background after the first scroll, hide while scrolling down, track the current section.
-  useEffect(() => {
+    if (!over) return undefined;
     let frame = 0;
-    let lastY = window.scrollY;
-
     const update = () => {
       frame = 0;
-      const y = window.scrollY;
-      setScrolled(y > 12);
-      if (Math.abs(y - lastY) > 6) {
-        setHidden(y > lastY && y > 400);
-        lastY = y;
-      }
-
-      if (!isHomePage) return;
-      const probe = y + window.innerHeight * 0.35;
-      let current = '';
-      sections.forEach((section) => {
-        const node = document.getElementById(section.id);
-        if (node && node.offsetTop <= probe) current = section.id;
-      });
-      setActiveSection(current);
+      const work = document.getElementById('work');
+      setNamed(window.scrollY > window.innerHeight * 0.45);
+      setSolid(Boolean(work) && work.getBoundingClientRect().top < 72);
     };
-
-    const schedule = () => {
-      if (!frame) frame = window.requestAnimationFrame(update);
-    };
-
-    schedule();
+    const schedule = () => { if (!frame) frame = window.requestAnimationFrame(update); };
+    update();
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
     return () => {
@@ -79,106 +36,35 @@ export default function Navbar() {
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
     };
-  }, [isHomePage]);
+  }, [over]);
 
   useEffect(() => {
-    if (!isHomePage || !location.hash) return undefined;
-    const sectionId = decodeURIComponent(location.hash.slice(1));
-    const frame = window.requestAnimationFrame(() => scrollToSection(sectionId));
-    return () => window.cancelAnimationFrame(frame);
-  }, [isHomePage, location.hash]);
-
-  const handleNavClick = (event, sectionId) => {
-    setMenuOpen(false);
-    if (!isHomePage) return;
-    event.preventDefault();
-    if (sectionId === 'home') window.scrollTo({ top: 0, behavior: 'smooth' });
-    else scrollToSection(sectionId);
-  };
-
-  const navClass = [
-    'navbar',
-    scrolled || !isHomePage ? 'navbar--solid' : '',
-    hidden && !menuOpen ? 'navbar--hidden' : '',
-    menuOpen ? 'navbar--open' : '',
-  ].filter(Boolean).join(' ');
+    if (!open) return undefined;
+    document.body.classList.add('menu-open');
+    const close = (event) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      buttonRef.current?.focus();
+    };
+    document.addEventListener('keydown', close);
+    return () => {
+      document.body.classList.remove('menu-open');
+      document.removeEventListener('keydown', close);
+    };
+  }, [open]);
 
   return (
-    <>
-      <nav className={navClass} id="navbar" aria-label="Primary navigation">
-        <div className="container navbar__inner">
-          <Link to="/#home" className="navbar__logo" onClick={(event) => handleNavClick(event, 'home')}>
-            Muhammad Fasih
-          </Link>
-
-          <div className="navbar__links">
-            {sections.map((section) => (
-              <Link
-                key={section.id}
-                to={`/#${section.id}`}
-                className={`navbar__link ${isHomePage && activeSection === section.id ? 'active' : ''}`}
-                aria-current={isHomePage && activeSection === section.id ? 'location' : undefined}
-                onClick={(event) => handleNavClick(event, section.id)}
-              >
-                {section.label}
-              </Link>
-            ))}
-            <Link
-              to="/activity"
-              className={`navbar__link ${isActivityPage ? 'active' : ''}`}
-              aria-current={isActivityPage ? 'page' : undefined}
-            >
-              Activity
-            </Link>
-          </div>
-
-          <button
-            ref={menuButtonRef}
-            type="button"
-            className="navbar__menu-button"
-            onClick={() => setMenuOpen((open) => !open)}
-            aria-expanded={menuOpen}
-            aria-controls="mobile-navigation"
-          >
-            {menuOpen ? 'Close' : 'Menu'}
-          </button>
-        </div>
+    <header className="bar" data-solid={solid || undefined} data-open={open || undefined}>
+      <Link className="bar__name" to="/" data-on={named || open || undefined} tabIndex={named ? undefined : -1}>Muhammad Fasih</Link>
+      <button type="button" className="bar__menu" ref={buttonRef} aria-expanded={open} aria-controls="bar-links" onClick={() => setOpen(!open)}>
+        {open ? 'Close' : 'Menu'}
+      </button>
+      <nav id="bar-links" aria-label="Main">
+        {LINKS.map(({ to, label }) => (
+          <Link key={to} to={to} aria-current={to === pathname ? 'page' : undefined} onClick={() => setOpen(false)}>{label}</Link>
+        ))}
+        <a href={contactLinks.resume} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>Résumé</a>
       </nav>
-
-      <div
-        className={`mobile-nav ${menuOpen ? 'open' : ''}`}
-        id="mobile-navigation"
-        aria-hidden={!menuOpen}
-      >
-        <nav className="container mobile-nav__inner" aria-label="Mobile navigation">
-          {[{ id: 'home', label: 'Home' }, ...sections].map((section, index) => (
-            <Link
-              key={section.id}
-              to={`/#${section.id}`}
-              className={`mobile-nav__link ${isHomePage && activeSection === section.id ? 'active' : ''}`}
-              tabIndex={menuOpen ? undefined : -1}
-              style={{ '--i': index }}
-              onClick={(event) => handleNavClick(event, section.id)}
-            >
-              {section.label}
-            </Link>
-          ))}
-          <Link
-            to="/activity"
-            className={`mobile-nav__link ${isActivityPage ? 'active' : ''}`}
-            tabIndex={menuOpen ? undefined : -1}
-            style={{ '--i': sections.length + 1 }}
-            onClick={() => setMenuOpen(false)}
-          >
-            Activity
-          </Link>
-          <p className="mobile-nav__foot" style={{ '--i': sections.length + 2 }}>
-            <a href="mailto:muhammadfasih146@gmail.com" tabIndex={menuOpen ? undefined : -1}>
-              muhammadfasih146@gmail.com
-            </a>
-          </p>
-        </nav>
-      </div>
-    </>
+    </header>
   );
 }

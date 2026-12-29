@@ -1,0 +1,175 @@
+/* The walk-through: one tall section with a stage that stays put. */
+.walk { position: relative; }
+
+.walk__stage {
+  position: sticky;
+  top: 0;
+  /* The tallest the screen gets on a phone. Words are placed inside the
+     shortest (svh), so the address bar never covers them. */
+  height: 100vh;
+  height: 100lvh;
+  overflow: hidden;
+  background: var(--wall, var(--sea));
+  color: #fff;
+}
+
+.walk__stage[data-wall='rust'] { --wall: #8f3417; }
+.walk__stage[data-wall='ochre'] { --wall: #e3a44f; }
+.walk__stage[data-wall='plum'] { --wall: #24153a; }
+.walk__stage[data-wall='pale'] { --wall: #bcd2d9; }
+
+/* Coming back to the middle of the walk: a plain wall until the room is there. */
+.walk__stage[data-mode]:not([data-wall='sea']) .walk__poster { display: none; }
+
+.walk__stage canvas,
+.walk__poster img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.walk__stage canvas { opacity: 0; transition: opacity 0.6s; }
+.walk__stage[data-mode='live'] canvas { opacity: 1; }
+
+/* ------------------------------------------------------------- first view */
+.opening {
+  position: absolute;
+  inset: auto var(--edge) calc(100lvh - 100svh + clamp(3.4rem, 11.5vh, 7rem));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 2rem;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.35s, visibility 0s 0.35s;
+}
+
+.opening[data-on] { opacity: 1; visibility: visible; transition: opacity 0.35s; }
+
+/* The name is already on the wall in the picture. */
+.opening h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.opening p { max-width: 21em; font-size: clamp(1.06rem, 1.35vw, 1.3rem); line-height: 1.42; }
+.opening div { display: flex; flex-direction: column; align-items: flex-end; gap: 0.7rem; }
+
+/* ----------------------------------------------------- words on the walls */
+.words {
+  position: absolute;
+  left: var(--edge);
+  top: 56%;
+  width: min(28rem, 32vw);
+  translate: 0 -46%;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s, visibility 0s 0.3s;
+}
+
+.words[data-on] { opacity: 1; visibility: visible; transition: opacity 0.45s 0.1s; }
+.words h2 { font-size: clamp(2.2rem, 4vw, 4rem); line-height: 1; margin-bottom: 1.4rem; text-wrap: balance; }
+.words p { font-size: clamp(1.02rem, 1.22vw, 1.2rem); line-height: 1.5; }
+.words .access { margin-top: 1.3rem; }
+.words .go { margin-top: 0.9rem; }
+.words .words__note { margin-top: 1.6rem; font-size: 0.92rem; opacity: 0.78; }
+
+.words[data-scene='geoextract'],
+.words--apps { left: auto; right: var(--edge); }
+.words[data-scene='astra-launcher'],
+.words[data-scene='burplings'] { width: min(26rem, 28.5vw); }
+
+.walk__stage[data-wall='ochre'] .words,
+.walk__stage[data-wall='ochre'] { color: #2a1404; }
+.walk__stage[data-wall='pale'] { color: var(--ink); }
+
+.words--apps { width: min(27rem, 31vw); }
+.words--apps nav { display: flex; flex-wrap: wrap; gap: 0.35rem 1.05rem; margin-top: 2.2rem; }
+.words--apps nav button {
+  border: 0;
+  padding: 0;
+  background: none;
+  font-size: 1rem;
+  opacity: 0.66;
+}
+.words--apps nav button:hover { opacity: 1; }
+.words--apps nav button[aria-current] { opacity: 1; font-weight: 600; text-decoration: underline 2px; text-underline-offset: 0.3em; }
+
+.words--apps ul { list-style: none; padding: 0; }
+.words--apps li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.42rem 0; border-top: 1px solid rgb(42 20 4 / 0.35); }
+.words--apps li > a { font-weight: 600; }
+.words--apps li .access { margin: 0; font-size: 1rem; }
+
+/* --------------------------------------------------------- damage labels */
+.walk__labels span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: -0.8rem 0 0 0.5rem;
+  padding: 0.22rem 0.5rem;
+  background: #ffd21f;
+  color: #1d1503;
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+/* ---------------------------------------------------------------- upright */
+@media (max-aspect-ratio: 9/10) {
+  .walk__stage::after {
+    content: '';
+    position: absolute;
+    inset: 58svh 0 0;
+    background: var(--wall, var(--sea));
+    /* Not fully opaque on purpose: Chromium otherwise skips the covered part of
+       the canvas and, because its picture is stored upside down, hides the
+       wrong half. */
+    opacity: 0.996;
+    transition: background-color 0.5s, opacity 0.4s;
+  }
+
+  .walk__stage[data-wall='sea']::after { opacity: 0; }
+  .opening { inset: auto var(--edge) calc(100lvh - 100svh + clamp(1.5rem, 5vh, 3rem)); flex-direction: column; align-items: flex-start; gap: 1.2rem; z-index: 1; }
+  .opening p { font-size: 1.12rem; }
+  .opening div { flex-direction: row; align-items: center; gap: 1.6rem; }
+
+  .words,
+  .words[data-scene],
+  .words--apps { left: var(--edge); right: var(--edge); top: 58svh; width: auto; translate: none; padding-top: 1.35rem; z-index: 1; }
+  .words h2 { font-size: clamp(1.7rem, 7.4vw, 2.6rem); margin-bottom: 0.6rem; }
+  .words p { font-size: 1rem; line-height: 1.45; }
+  .words .access { margin-top: 0.7rem; }
+  .words .go { margin-top: 0.5rem; }
+  .words .words__note { margin-top: 0.7rem; font-size: 0.86rem; }
+
+  .words--apps nav { display: none; }
+}
+
+/* ------------------------------------------------- phones held sideways */
+@media (max-height: 560px) and (min-aspect-ratio: 9/10) {
+  .words, .words[data-scene], .words--apps { width: min(25rem, 40vw); top: 54%; }
+  .words h2 { font-size: 1.75rem; margin-bottom: 0.6rem; }
+  .words p { font-size: 0.94rem; line-height: 1.42; }
+  .words .access { margin-top: 0.6rem; }
+  .words .go { margin-top: 0.4rem; }
+  .words .words__note, .words--apps nav { display: none; }
+  .opening { bottom: 1.2rem; }
+  .opening p { font-size: 1rem; }
+}
+
+/* -------------------------------------------- pictures instead of the walk */
+.walk--still .walk__stage { position: relative; }
+
+@media (max-aspect-ratio: 9/10) {
+  .walk--still .walk__stage:not([data-wall='sea']) { height: auto; }
+  .walk--still .walk__stage:not([data-wall='sea'])::after { content: none; }
+  .walk--still .walk__stage:not([data-wall='sea']) .walk__poster img { position: static; height: 58svh; object-position: top; }
+  .walk--still .words { position: static; margin: 0 var(--edge); padding-bottom: 2.6rem; }
+}

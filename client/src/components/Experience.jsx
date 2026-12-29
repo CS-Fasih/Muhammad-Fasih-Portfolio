@@ -1,45 +1,35 @@
-import useScrollReveal from '../hooks/useScrollReveal';
+import { Link } from 'react-router-dom';
 import { experience } from '../data/profile';
 
 export default function Experience() {
-  const sectionRef = useScrollReveal();
-
   return (
-    <section className="section experience" id="experience" ref={sectionRef}>
-      <div className="container">
-        <header className="section-head reveal">
-          <h2>Experience</h2>
-          <p className="section-head__note">Work and education, newest first</p>
-        </header>
-
-        <ol className="cv">
-          {experience.map((item) => (
-            <li className="cv__row reveal" key={item.id}>
-              <div className="cv__when">
-                <span>{item.period}</span>
-                {item.current && <span className="cv__current">Current</span>}
-              </div>
-              <div className="cv__what">
-                <h3 className="cv__role">{item.role}</h3>
-                <p className="cv__org">
-                  {item.organization}, {item.location}
-                </p>
-              </div>
-              <div className="cv__detail">
-                <p>{item.summary}</p>
-                {item.points.length > 0 && (
-                  <ul className="cv__points">
-                    {item.points.map((point) => (
-                      <li key={point}>{point}</li>
-                    ))}
-                  </ul>
-                )}
-                {item.tools && <p className="cv__tools">{item.tools}</p>}
-              </div>
-            </li>
-          ))}
-        </ol>
-      </div>
+    <section className="career" id="experience">
+      <h2>Experience</h2>
+      <ol>
+        {experience.map(({ id, role, place, period, text, link, photo }) => (
+          <li key={id}>
+            <div>
+              <h3>{role}</h3>
+              <p className="career__where">{place}</p>
+              <p>{period}</p>
+            </div>
+            <div className="career__what">
+              <p>{text}</p>
+              {link && <Link className="go" to={link.to}>{link.label}</Link>}
+              {photo && (
+                <img
+                  className="career__photo"
+                  src={`/work/${photo}.webp`}
+                  width="1100"
+                  height="623"
+                  loading="lazy"
+                  alt="Certificate of excellence for Team GeoExtract, third position in the poster competition"
+                />
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

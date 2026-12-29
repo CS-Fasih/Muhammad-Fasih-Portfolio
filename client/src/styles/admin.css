@@ -1,0 +1,102 @@
+/* ------------------------------------------------- private admin pages */
+.form-field { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+.form-field > label, .activity-form__images legend { font-weight: 600; }
+.form-field input, .form-field textarea, .form-field select { width: 100%; min-height: 3.1rem; padding: 0.7rem 0.85rem; border: 1px solid #7f9ba1; border-radius: 0; background: #fff; color: var(--ink); }
+.form-field textarea { min-height: 10rem; resize: vertical; }
+.form-field input:focus-visible, .form-field textarea:focus-visible, .form-field select:focus-visible { outline: 3px solid var(--sea); outline-offset: 0; }
+.form-field [aria-invalid='true'], .activity-form__images[aria-invalid='true'] { border-color: var(--rust); box-shadow: inset 0 0 0 1px var(--rust); }
+.form-field__meta { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.92rem; color: var(--ink-soft); }
+.form-field__meta span:last-child { margin-left: auto; }
+.form-field__help { font-size: 0.92rem; color: var(--ink-soft); }
+.form-field__error { font-size: 0.95rem; font-weight: 600; color: #8f3015; }
+.form-field--checkbox { flex-direction: row; align-items: center; align-self: end; min-height: 3.1rem; }
+.form-field--checkbox input { width: 1.25rem; min-height: 1.25rem; accent-color: var(--sea); }
+.form-field--checkbox label { cursor: pointer; }
+.form-message { min-height: 1.5em; font-weight: 600; }
+.form-message--error { color: #8f3015; }
+
+/* Sign in and the session check */
+.admin-login, .admin-gate { display: grid; place-items: center; min-height: 100vh; padding: 2rem var(--edge); background: var(--sea); }
+.admin-login__panel, .admin-gate__panel { width: min(100%, 27rem); padding: clamp(1.6rem, 5vw, 2.6rem); background: var(--plaster); }
+.admin-login__brand, .activity-admin__brand { display: inline-block; font-weight: 600; text-decoration: none; }
+.admin-login__brand { margin-bottom: 2.4rem; }
+.admin-login h1, .admin-gate h1 { font-size: 2.6rem; line-height: 1.02; }
+.admin-login__intro, .admin-gate__panel > p { margin: 0.7rem 0 1.8rem; color: var(--ink-soft); }
+.admin-login__form { display: grid; gap: 1.1rem; }
+.admin-login__back { display: inline-block; margin-top: 1.6rem; }
+.admin-login__checking { display: flex; align-items: center; gap: 0.9rem; }
+.admin-spinner { flex: none; display: inline-block; width: 1.7rem; height: 1.7rem; border: 3px solid var(--line); border-top-color: var(--sea); border-radius: 50%; animation: admin-turn 0.8s linear infinite; }
+@keyframes admin-turn { to { transform: rotate(360deg); } }
+
+/* Dashboard */
+.activity-admin { min-height: 100vh; padding-bottom: 5rem; }
+.activity-admin__header { padding: 1.6rem var(--edge) 2.2rem; background: var(--sea); color: #fff; }
+.activity-admin__header-inner { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1.5rem 2rem; }
+.activity-admin__brand { margin-bottom: 1.8rem; }
+.activity-admin__header h1 { font-size: clamp(2.6rem, 6vw, 4.6rem); line-height: 0.98; }
+.activity-admin__header-actions { display: flex; flex-wrap: wrap; gap: 0.8rem; }
+.activity-admin__header .btn-secondary:hover { background: #fff; color: var(--ink); }
+.activity-admin__content { padding: 0 var(--edge); }
+.activity-admin__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; padding: 1.6rem 0; }
+.activity-admin__toolbar h2 { font-size: 1.9rem; line-height: 1.1; }
+.activity-admin__count { color: var(--ink-soft); }
+.activity-admin__alert { display: flex; justify-content: space-between; gap: 1.2rem; margin-bottom: 1.2rem; padding: 0.9rem 1.1rem; background: #f7d9cd; color: #5c1c08; }
+.activity-admin__alert button { border: 0; padding: 0 0.3rem; background: none; font-size: 1.5rem; line-height: 1; }
+.activity-admin__form-region { scroll-margin-top: 1.5rem; }
+
+.activity-form { margin-bottom: 2.4rem; padding: clamp(1.2rem, 3vw, 2.2rem); background: #fff; }
+.activity-form__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1.2rem; margin-bottom: 1.6rem; }
+.activity-form__heading h2 { font-size: 2.1rem; line-height: 1.05; }
+.activity-form__close { border: 0; padding: 0 0.4rem; background: none; font-size: 2rem; line-height: 1; }
+.activity-form > .form-message { margin-bottom: 1.2rem; }
+.activity-form__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.3rem; }
+.activity-form__field--wide { grid-column: 1 / -1; }
+.activity-form__images { min-width: 0; margin: 1.8rem 0 0; padding: 1.2rem; border: 1px solid #7f9ba1; }
+.activity-form__images legend { padding: 0 0.4rem; }
+.activity-form__images legend span { margin-left: 0.4rem; font-weight: 400; color: var(--ink-soft); }
+.activity-form__images > p { margin-bottom: 1rem; color: var(--ink-soft); }
+.activity-form__image-list { display: grid; gap: 0.8rem; margin-bottom: 1rem; padding: 0; list-style: none; }
+.activity-form__image-item { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; align-items: center; gap: 1rem; padding: 0.8rem; background: var(--plaster); }
+.activity-form__image-item > img, .activity-form__pending-preview { width: 7.5rem; height: 5.6rem; }
+.activity-form__image-item img { width: 100%; height: 100%; object-fit: cover; }
+.activity-form__pending-preview { position: relative; }
+.activity-form__pending-preview span { position: absolute; inset: auto 0 0; padding: 0.15rem; background: var(--ink); color: #fff; font-size: 0.8rem; text-align: center; }
+.activity-form__remove-image { border: 0; padding: 0.5rem; background: none; color: #8f3015; font-weight: 600; text-decoration: underline; }
+.activity-form__file-button { position: relative; display: grid; place-items: center; gap: 0.2rem; min-height: 6rem; padding: 1rem; border: 2px dashed #7f9ba1; font-weight: 600; text-align: center; cursor: pointer; }
+.activity-form__file-button:hover, .activity-form__file-button.is-dragging { background: var(--pale); }
+.activity-form__file-button:focus-within { outline: 3px solid var(--sea); outline-offset: 3px; }
+.activity-form__file-button small { font-size: 0.95rem; font-weight: 400; color: var(--ink-soft); }
+.activity-form__file-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.activity-form__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.8rem; margin-top: 1.6rem; }
+
+.activity-admin__loading { display: flex; align-items: center; gap: 0.9rem; padding: 2.5rem 0; }
+.activity-admin__state { padding: 2.5rem 0; }
+.activity-admin__state h2 { font-size: 1.9rem; }
+.activity-admin__state p { margin: 0.6rem 0 1.4rem; max-width: 36rem; }
+.activity-admin-card { display: grid; grid-template-columns: minmax(0, 1fr) 13rem; gap: 1.2rem 2rem; padding: 1.4rem 0; border-top: 1px solid var(--line); }
+.activity-admin-card__main { display: flex; gap: 1.2rem; min-width: 0; }
+.activity-admin-card__thumbnail { flex: none; width: 8rem; height: 6rem; object-fit: cover; }
+.activity-admin-card__content { min-width: 0; }
+.activity-admin-card__badges { display: flex; flex-wrap: wrap; gap: 0 1rem; color: var(--ink-soft); }
+.activity-admin-card__status { font-weight: 600; text-transform: capitalize; }
+.activity-admin-card__status--published { color: #0b6a4c; }
+.activity-admin-card__featured { color: #8f3015; }
+.activity-admin-card h3 { font-size: 1.35rem; line-height: 1.2; margin: 0.1rem 0 0.3rem; }
+.activity-admin-card__excerpt { display: -webkit-box; overflow: hidden; max-width: 46rem; white-space: pre-line; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.activity-admin-card__date { margin-top: 0.4rem; font-size: 0.95rem; color: var(--ink-soft); }
+.activity-admin-card__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 0.5rem; }
+.activity-admin-card__actions button { border: 1px solid #7f9ba1; padding: 0.5rem; background: #fff; font-weight: 600; }
+.activity-admin-card__actions button:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); color: #fff; }
+.activity-admin-card__actions .activity-admin-card__delete { color: #8f3015; }
+.activity-admin-card__actions .activity-admin-card__delete:hover:not(:disabled) { background: #8f3015; border-color: #8f3015; }
+.activity-admin__pagination { display: flex; padding-top: 1.6rem; border-top: 1px solid var(--line); }
+
+@media (max-width: 760px) {
+  .activity-form__grid { grid-template-columns: minmax(0, 1fr); }
+  .activity-form__image-item { grid-template-columns: 5.6rem minmax(0, 1fr); }
+  .activity-form__image-item > img, .activity-form__pending-preview { width: 5.6rem; height: 4.6rem; }
+  .activity-form__remove-image { grid-column: 1 / -1; justify-self: start; }
+  .activity-form__actions > * { flex: 1; }
+  .activity-admin-card { grid-template-columns: minmax(0, 1fr); }
+  .activity-admin-card__thumbnail { width: 5.6rem; height: 4.8rem; }
+}
