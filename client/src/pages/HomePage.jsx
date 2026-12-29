@@ -1,31 +1,29 @@
 import Navbar from '../components/Navbar';
-import Hero from '../components/Hero';
-import About from '../components/About';
+import Walk from '../components/Walk';
+import ProjectIndex from '../components/ProjectIndex';
+import ProjectWalls from '../components/ProjectWalls';
 import Experience from '../components/Experience';
-import Works from '../components/Works';
-import OtherProjects from '../components/OtherProjects';
-import Certifications from '../components/Certifications';
+import About from '../components/About';
 import Contact from '../components/Contact';
 import Footer from '../components/Footer';
 import Chatbot from '../components/Chatbot';
-import Cursor from '../components/Cursor';
+import useMedia, { PHONE } from '../hooks/useMedia';
 
 export default function HomePage() {
+  const narrow = useMedia(PHONE);
+
   return (
-    <div className="site">
-      <Navbar />
-      <main id="main">
-        <Hero />
-        <About />
+    <>
+      <Navbar over />
+      <main>
+        <Walk />
+        {narrow ? <ProjectWalls /> : <ProjectIndex />}
         <Experience />
-        <Works />
-        <OtherProjects />
-        <Certifications />
+        <About />
         <Contact />
       </main>
       <Footer />
       <Chatbot />
-      <Cursor />
-    </div>
+    </>
   );
 }

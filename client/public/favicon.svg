@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="MF">
-  <rect width="64" height="64" rx="32" fill="#0d0d10"/>
-  <circle cx="50" cy="14" r="9" fill="#f2331f"/>
-  <path fill="#ffffff" d="M12 20h7l6 11 6-11h7v25h-7V31.5l-6 10-6-10V45h-7z"/>
-  <path fill="#ffffff" d="M43 26h10v6h-4v4h3.5v5.5H49V45h-6z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#0f5a60"/>
+  <path d="M18 51A22 22 0 1 1 46 51Z" fill="#c9552b"/>
+  <path d="M24.5 51A15 15 0 1 1 39.5 51Z" fill="#e8ab58"/>
+  <path d="M27 51A8.5 8.5 0 1 1 37 51Z" fill="#2a1a40"/>
 </svg>

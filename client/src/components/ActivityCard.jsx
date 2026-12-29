@@ -30,10 +30,10 @@ async function copyText(value) {
 function ExternalLink({ activity }) {
   if (!activity.externalLink || !isSafeExternalUrl(activity.externalLink)) return null;
 
-  let fallbackLabel = 'Read More';
-  if (activity.eventName || activity.category === 'Event') fallbackLabel = 'View Event';
+  let fallbackLabel = 'Read more';
+  if (activity.eventName || activity.category === 'Event') fallbackLabel = 'View event';
   if (activity.category === 'Building' || activity.category === 'Open Source') {
-    fallbackLabel = 'View Project';
+    fallbackLabel = 'View project';
   }
 
   return (
@@ -44,7 +44,6 @@ function ExternalLink({ activity }) {
       rel="noopener noreferrer"
     >
       {activity.externalLinkLabel || fallbackLabel}
-      <span aria-hidden="true"> ↗</span>
     </a>
   );
 }
@@ -72,7 +71,7 @@ function ActivityImages({ images, title }) {
             <img
               className="activity-card__image"
               src={source}
-              alt={image.alt || `${title} — image ${index + 1}`}
+              alt={image.alt || `${title}, image ${index + 1}`}
               loading="lazy"
               decoding="async"
             />
@@ -98,9 +97,6 @@ export default function ActivityCard({ activity, isDeepLinked = false }) {
   const canToggleContent = content.length > COLLAPSIBLE_CONTENT_LENGTH
     || contentLines.length > COLLAPSIBLE_CONTENT_LINES;
   const contentId = `activity-content-${cardKey}`;
-  const updated = activity.updatedAt && activity.createdAt
-    && new Date(activity.updatedAt).getTime() > new Date(activity.createdAt).getTime() + 1000;
-
   useEffect(() => {
     if (!shareStatus) return undefined;
     const timeout = window.setTimeout(() => setShareStatus(''), 2500);
@@ -156,29 +152,17 @@ export default function ActivityCard({ activity, isDeepLinked = false }) {
 
   return (
     <article
-      className={`activity-card${activity.featured ? ' activity-card--featured' : ''}${isDeepLinked ? ' activity-card--targeted' : ''}`}
+      className={`activity-card${isDeepLinked ? ' activity-card--targeted' : ''}`}
       id={anchor ? String(anchor) : undefined}
       tabIndex={isDeepLinked ? -1 : undefined}
       aria-labelledby={`activity-title-${cardKey}`}
     >
-      <header className="activity-card__header">
-        <div className="activity-card__avatar" aria-hidden="true">MF</div>
-        <div className="activity-card__author">
-          <p className="activity-card__author-name">Muhammad Fasih</p>
-          <div className="activity-card__meta">
-            <span className="activity-card__category">{activity.category}</span>
-            {occurredAt && (
-              <>
-                <span aria-hidden="true">•</span>
-                <time dateTime={new Date(occurredAt).toISOString()}>
-                  {formatActivityDate(occurredAt)}
-                </time>
-              </>
-            )}
-          </div>
-        </div>
-        {activity.featured && <span className="activity-card__featured">Featured</span>}
-      </header>
+      <div className="activity-card__meta">
+        {occurredAt && (
+          <time dateTime={new Date(occurredAt).toISOString()}>{formatActivityDate(occurredAt)}</time>
+        )}
+        <p>{activity.category}</p>
+      </div>
 
       <div className="activity-card__body">
         <h2 className="activity-card__title" id={`activity-title-${cardKey}`}>
@@ -204,7 +188,6 @@ export default function ActivityCard({ activity, isDeepLinked = false }) {
             onClick={() => setIsContentExpanded((expanded) => !expanded)}
           >
             {isContentExpanded ? 'Show less' : 'Show more'}
-            <span aria-hidden="true">{isContentExpanded ? ' ↑' : ' ↓'}</span>
           </button>
         )}
 
@@ -230,27 +213,13 @@ export default function ActivityCard({ activity, isDeepLinked = false }) {
         {Array.isArray(activity.tags) && activity.tags.length > 0 && (
           <ul className="activity-card__tags" aria-label="Topics">
             {activity.tags.map((tag) => (
-              <li className="activity-card__tag" key={tag}>#{tag}</li>
+              <li key={tag}>#{tag}</li>
             ))}
           </ul>
         )}
 
         <ExternalLink activity={activity} />
-      </div>
 
-      <footer className="activity-card__footer">
-        <p className="activity-card__timestamps">
-          {activity.createdAt && (
-            <span>
-              Posted <time dateTime={new Date(activity.createdAt).toISOString()}>{formatActivityDate(activity.createdAt, { month: 'short' })}</time>
-            </span>
-          )}
-          {updated && (
-            <span>
-              Updated <time dateTime={new Date(activity.updatedAt).toISOString()}>{formatActivityDate(activity.updatedAt, { month: 'short' })}</time>
-            </span>
-          )}
-        </p>
         <div className="activity-card__actions">
           <button
             className={`activity-card__love${isLoved ? ' is-loved' : ''}`}
@@ -265,8 +234,7 @@ export default function ActivityCard({ activity, isDeepLinked = false }) {
             </svg>
             <span>{loveCount}</span>
           </button>
-          <div className="activity-card__share-wrap">
-          <button className="activity-card__share" type="button" onClick={handleShare}>
+          <button type="button" onClick={handleShare}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="18" cy="5" r="3" />
               <circle cx="6" cy="12" r="3" />
@@ -278,9 +246,8 @@ export default function ActivityCard({ activity, isDeepLinked = false }) {
           <span className="activity-card__share-status" role="status" aria-live="polite">
             {shareStatus}
           </span>
-          </div>
         </div>
-      </footer>
+      </div>
     </article>
   );
 }

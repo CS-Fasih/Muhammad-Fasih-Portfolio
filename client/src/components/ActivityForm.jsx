@@ -430,8 +430,7 @@ export default function ActivityForm({
     <form className="activity-form" onSubmit={handleSubmit} noValidate>
       <div className="activity-form__heading">
         <div>
-          <p className="activity-form__eyebrow">{activity ? 'Edit post' : 'New post'}</p>
-          <h2>{activity ? 'Update Activity' : 'Create Activity'}</h2>
+          <h2>{activity ? 'Edit post' : 'New post'}</h2>
         </div>
         {onCancel && (
           <button className="activity-form__close" type="button" onClick={onCancel} disabled={isBusy} aria-label="Close activity form">
@@ -599,7 +598,7 @@ export default function ActivityForm({
 
         <div className="form-field form-field--checkbox">
           <input id="activity-featured" name="featured" type="checkbox" checked={values.featured} onChange={updateField} />
-          <label htmlFor="activity-featured">Feature this activity</label>
+          <label htmlFor="activity-featured">Feature this post</label>
         </div>
       </div>
 
@@ -678,8 +677,8 @@ export default function ActivityForm({
             }}
             onDrop={handleImageDrop}
           >
-            <span>Select Images Together</span>
-            <small>{MAX_ACTIVITY_IMAGES - imageCount} remaining · drag and drop supported</small>
+            <span>Select images</span>
+            <small>{MAX_ACTIVITY_IMAGES - imageCount} more can be added. You can also drag files here.</small>
             <input
               id="activity-images"
               type="file"
@@ -698,9 +697,9 @@ export default function ActivityForm({
           <button className="btn-secondary" type="button" onClick={onCancel} disabled={isBusy}>Cancel</button>
         )}
         <button className="btn-primary" type="submit" disabled={isBusy}>
-          {submitStatus === 'uploading' && 'Uploading Images…'}
-          {submitStatus === 'saving' && 'Saving…'}
-          {!isBusy && (activity ? 'Save Changes' : 'Create Activity')}
+          {submitStatus === 'uploading' && 'Uploading images'}
+          {submitStatus === 'saving' && 'Saving'}
+          {!isBusy && (activity ? 'Save changes' : 'Create post')}
         </button>
       </div>
     </form>

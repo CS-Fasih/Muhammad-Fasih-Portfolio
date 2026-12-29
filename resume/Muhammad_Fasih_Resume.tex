@@ -17,14 +17,13 @@
 
 \definecolor{ink}{HTML}{1A1A1A}
 \definecolor{muted}{HTML}{5A5A5A}
-\definecolor{accent}{HTML}{B3261E}
 \color{ink}
 
 \hypersetup{
   pdftitle={Muhammad Fasih - Resume},
   pdfauthor={Muhammad Fasih},
   pdfsubject={Resume},
-  pdfkeywords={AR/VR, XR, Research Scholar, NED, Software Engineer, Computer Vision, Karachi}
+  pdfkeywords={AR/VR, XR, Research Scholar, NED University, Unity, Android, Kotlin, Computer Vision, Karachi}
 }
 
 \pagestyle{empty}
@@ -59,7 +58,7 @@
 %-------------------------------------------------- Header
 \begin{center}
   {\fontsize{22}{24}\selectfont\textbf{Muhammad Fasih}}\\[4pt]
-  {\color{muted}Research Scholar \& AR/VR Systems Developer}\\[4pt]
+  {\color{muted}Research Scholar and AR/VR Developer}\\[4pt]
   \small
   Karachi, Pakistan \;\textperiodcentered\;
   \href{tel:+923710236798}{+92 371 0236798} \;\textperiodcentered\;
@@ -73,79 +72,87 @@
 
 %-------------------------------------------------- Experience
 \section{Experience}
-\entry{Research Scholar \& AR/VR Systems Developer}{Nov 2026 -- Present}{NED}{Karachi, Pakistan}
+\entry{Research Scholar and AR/VR Developer}{Nov 2026 -- Present}{Virtual Reality Center, NED University}{Karachi, Pakistan}
 \begin{itemize}
-  \item Research and development of augmented and virtual reality systems.
+  \item Research and development of virtual and augmented reality systems.
 \end{itemize}
-\vspace{2pt}
+\vspace{4pt}
 
 \entry{XR Engineer}{Aug 2026 -- Oct 2026}{AIDL (Associated Instrument Distributors), authorized WorldViz distributor in Pakistan}{Karachi, Pakistan}
 \begin{itemize}
-  \item Built interactive VR and AR simulations with WorldViz Vizard and Python.
-  \item Modelled and prepared 3D assets for the simulation scenes in Blender.
+  \item Built interactive VR and AR simulations with WorldViz Vizard and Python, and their 3D assets in Blender.
 \end{itemize}
 
 %-------------------------------------------------- Education
 \section{Education}
 \entry{BS Computer Science}{2022 -- 2026}{Dawood University of Engineering \& Technology (DUET)}{Karachi, Pakistan}
 \begin{itemize}
-  \item Final year project: GeoExtract (below). 3rd place, FYDP poster competition, June 2026.
-  \item Coursework: Computer Vision, Evolutionary Computation, Database Systems, Data Science, Embedded Systems.
+  \item Final year project: GeoExtract (below). 3rd place, FYDP poster competition, June 2026. Journal paper in progress.
 \end{itemize}
 
 %-------------------------------------------------- Projects
 \section{Projects}
-\project{GeoExtract}{Python, FastAPI, PyTorch, YOLOv11x-seg, EfficientNet-B2, Qwen2.5-VL, React}{Private repository}{https://github.com/GeoExtract}
+\project{Karachi Bridge Inspection}{Unity 6, C\#, OpenXR, Meta Quest, Blender, Python}{Private}{https://muhammadfasih.vercel.app/work/karachi-bridge-inspection}
 \begin{itemize}
-  \item Vision-language system for satellite images: a Qwen2.5-1.5B router sends each question to YOLOv11x-seg (buildings), EfficientNet-B2 (land use) or a LoRA-tuned Qwen2.5-VL 7B (visual Q\&A).
-  \item Trained on SpaceNet, WHU and INRIA on a RunPod A40; mAP50 of 81.2\% (box) and 79.6\% (mask). Served with FastAPI on Modal.
+  \item VR proof of concept for inspecting a real footbridge without travelling there. The user outlines damage on a 3D model measured from photographs, or in nine aligned 360\textdegree{} photos, and gets a report with pictures and estimated sizes.
 \end{itemize}
 \vspace{1pt}
 
-\project{OpSecGuard API}{Python, FastAPI, RE2, WebSocket, Docker}{github.com/CS-Fasih/OpSecGuard-API}{https://github.com/CS-Fasih/OpSecGuard-API}
+\project{GeoExtract}{Python, PyTorch, YOLOv11x-seg, EfficientNet-B2, Qwen2.5-VL, FastAPI, React}{Private}{https://muhammadfasih.vercel.app/work/geoextract}
 \begin{itemize}
-  \item Self-hosted service that redacts API keys, tokens and database URIs from production logs. Eight detectors on google-re2; 30,000+ lines per second at 48 ms P99.
+  \item Answers questions about satellite images: a Qwen2.5 1.5B router sends each question to a building, land-use or LoRA-tuned vision-language model. Building model: mAP50 of 81.2\% (box) and 79.6\% (mask).
 \end{itemize}
 \vspace{1pt}
 
-\project{Sentinel EDR}{C, POSIX, inotify, ClamAV, systemd, Electron}{github.com/CS-Fasih/Endpoint-Security-Quarantine-Tool-for-Linux}{https://github.com/CS-Fasih/Endpoint-Security-Quarantine-Tool-for-Linux}
+\project{SafeBoard}{Kotlin, Android SDK}{github.com/CS-Fasih/SafeBoard}{https://github.com/CS-Fasih/SafeBoard}
 \begin{itemize}
-  \item Linux endpoint security daemon that watches /home and /tmp with inotify, scans new files through ClamAV over a UNIX socket and quarantines infected files with a JSON manifest.
+  \item Open source keyboard with no internet permission and 29 languages, including Urdu and Roman Urdu. In its own tests, autocorrect lifts correct words from 72\% to 97\%, and glide typing ranks the right word first in 90\% of real swipes.
 \end{itemize}
 \vspace{1pt}
 
-\project{Omni-Agent}{TypeScript, Node.js}{github.com/CS-Fasih/Omni-Agent}{https://github.com/CS-Fasih/Omni-Agent}
+\project{Handshake}{WebRTC, AES-256-GCM, Electron, Android}{github.com/CS-Fasih/E2EE-meeting}{https://github.com/CS-Fasih/E2EE-meeting}
 \begin{itemize}
-  \item Bring-your-own-key CLI agent for Groq, Gemini, Cerebras, SambaNova and OpenRouter. Switches provider when rate-limited and compacts context to fit smaller models. Published as \texttt{npx omnillm}.
+  \item Encrypted video meetings for up to eight people on Windows, Linux and Android. No accounts, no central server.
 \end{itemize}
 \vspace{1pt}
 
-\project{TrueCost}{React, TypeScript, Express, PostgreSQL, SendGrid}{github.com/CS-Fasih/TrueCost}{https://github.com/CS-Fasih/TrueCost}
+\project{Kingside}{JavaScript, Capacitor, Java, Stockfish 17.1, MQTT}{Private}{https://muhammadfasih.vercel.app/work/kingside}
 \begin{itemize}
-  \item Tracks prices across Amazon, Shopee, Lazada and Flipkart using Keepa, SerpApi and ScraperAPI, recommends buying now or waiting, and sends email alerts on price drops.
+  \item Android chess app that plays online, over Bluetooth or on a hotspot without internet. Fifteen bots, about 120,000 puzzles and engine review on the phone.
+\end{itemize}
+\vspace{1pt}
+
+\project{More Android apps}{Kotlin, Jetpack Compose, Java, Rust, C}{Private}{https://muhammadfasih.vercel.app/\#work}
+\begin{itemize}
+  \item Astra Launcher (home screen), Kodaro Player (video and music), Clavenote (encrypted notebook using Argon2), Viewza (opens almost any file) and ShrinkShift (file converter with a Rust core).
+\end{itemize}
+\vspace{1pt}
+
+\project{OpSecGuard API}{Python, FastAPI, RE2, Docker}{github.com/CS-Fasih/OpSecGuard-API}{https://github.com/CS-Fasih/OpSecGuard-API}
+\begin{itemize}
+  \item Removes API keys, tokens and database URIs from server logs: 30,000+ lines per second at 48 ms P99.
+\end{itemize}
+\vspace{1pt}
+
+\project{Sentinel EDR}{C, inotify, ClamAV, Electron}{github.com/CS-Fasih/Endpoint-Security-Quarantine-Tool-for-Linux}{https://github.com/CS-Fasih/Endpoint-Security-Quarantine-Tool-for-Linux}
+\begin{itemize}
+  \item Linux security daemon that scans new files as they appear and quarantines infected ones.
 \end{itemize}
 
 %-------------------------------------------------- Skills
 \section{Skills}
 \begin{tabularx}{\linewidth}{@{}l@{\hspace{10pt}}X@{}}
-  \textbf{XR and 3D}      & WorldViz Vizard, Unity, Blender \\
-  \textbf{Languages}      & Python, JavaScript, TypeScript, C, C\#, SQL, Bash \\
-  \textbf{AI and vision}  & PyTorch, Ultralytics YOLO, Hugging Face Transformers, LoRA fine-tuning, scikit-learn, pandas, NumPy \\
-  \textbf{Web and backend}& React, Next.js, Node.js, Express, FastAPI, .NET 8, REST, WebSocket \\
-  \textbf{Data and tools} & PostgreSQL, MongoDB, SQLite, Redis, Neo4j, Docker, Linux, Git, Vercel, Modal, RunPod \\
+  \textbf{XR and 3D}      & Unity, C\#, OpenXR, WorldViz Vizard, Blender \\
+  \textbf{Android}        & Kotlin, Jetpack Compose, Java, Flutter, Capacitor \\
+  \textbf{AI and vision}  & Python, PyTorch, Ultralytics YOLO, Hugging Face Transformers, LoRA fine-tuning, OpenCV, scikit-learn \\
+  \textbf{Web and data}   & TypeScript, React, Next.js, Node.js, Express, FastAPI, PostgreSQL, MongoDB, Neo4j \\
+  \textbf{Systems}        & Rust, C, Bash, Linux, Docker, Git \\
 \end{tabularx}
 
-%-------------------------------------------------- Certifications
-\section{Certifications}
-Meta Back-End and Front-End Development (2023) \;\textperiodcentered\;
-Open Source AI with Python and Hugging Face, Frontend Masters (2026) \;\textperiodcentered\;
-Learning Docker, LinkedIn (2026) \;\textperiodcentered\;
-Machine Learning with NumPy, pandas and scikit-learn, Educative (2025). {\color{muted}25 in total, listed on LinkedIn.}
-
-%-------------------------------------------------- Other
-\section{Other}
-Freelance work on Fiverr (\href{https://www.fiverr.com/cs_fasih}{cs\_fasih}) in AI/ML, Python and MERN development \;\textperiodcentered\;
-Competitive chess, rated around 2200 \;\textperiodcentered\;
-Languages: English, Urdu
+%-------------------------------------------------- Certifications and other
+\section{Certificates and Other}
+25 certificates, among them Meta Back-End and Front-End Development (2023), Open Source AI with Python and Hugging Face by Frontend Masters (2026) and Learning Docker by LinkedIn (2026).
+Freelance work on Fiverr (\href{https://www.fiverr.com/cs_fasih}{cs\_fasih}).
+Competitive chess at around 2200. Languages: English, Urdu.
 
 \end{document}

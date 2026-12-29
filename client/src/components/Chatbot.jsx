@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import DOMPurify from 'dompurify';
+import { hasFinePointer } from '../hooks/useMotion';
 
 function isAllowedChatLink(value) {
   try {
@@ -43,18 +44,51 @@ function renderMarkdown(text) {
   });
 }
 
+function Cross() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+      <path d="M5 5l14 14M19 5L5 19" />
+    </svg>
+  );
+}
+
+const WELCOME = 'Hello. Ask me about Fasih’s projects, research, experience or availability.';
+const STARTERS = ['What does he do at NED University?', 'Which Android apps has he built?', 'Is he open to freelance work?'];
+
 export default function Chatbot() {
   const [isOpen, setIsOpen] = useState(false);
+  const [away, setAway] = useState(false);
   const [messages, setMessages] = useState([
     {
       role: 'bot',
-      text: "Hi! I'm Fasih's AI assistant. Ask me anything about his projects, skills, experience, or availability.",
+      text: WELCOME,
     },
   ]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+
+  // The phone menu opens the chat too.
+  useEffect(() => {
+    const open = () => setIsOpen(true);
+    window.addEventListener('open-chat', open);
+    return () => window.removeEventListener('open-chat', open);
+  }, []);
+
+  // On phones the button steps aside while you read on, and returns when you
+  // scroll back a little.
+  useEffect(() => {
+    let last = window.scrollY;
+    const follow = () => {
+      const y = window.scrollY;
+      if (Math.abs(y - last) < 12) return;
+      setAway(y > last && y > 200);
+      last = y;
+    };
+    window.addEventListener('scroll', follow, { passive: true });
+    return () => window.removeEventListener('scroll', follow);
+  }, []);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -67,7 +101,8 @@ export default function Chatbot() {
   useEffect(() => {
     if (isOpen) {
       document.body.classList.add('chatbot-open');
-      if (inputRef.current && window.innerWidth > 768) {
+      // On a touch screen this would push the keyboard over the answer.
+      if (inputRef.current && hasFinePointer()) {
         setTimeout(() => inputRef.current?.focus(), 300);
       }
     } else {
@@ -77,8 +112,8 @@ export default function Chatbot() {
     return () => document.body.classList.remove('chatbot-open');
   }, [isOpen]);
 
-  const sendMessage = async () => {
-    const trimmed = input.trim();
+  const sendMessage = async (text) => {
+    const trimmed = text.trim();
     if (!trimmed || isLoading) return;
 
     const userMessage = { role: 'user', text: trimmed };
@@ -117,7 +152,7 @@ export default function Chatbot() {
           prev[0],
           ...prev.slice(1).concat({
             role: 'bot',
-            text: data.error || "Sorry, I couldn't process that. Please try again.",
+            text: data.error || 'No answer came back. Please ask again.',
           }).slice(-40),
         ]);
       }
@@ -126,7 +161,7 @@ export default function Chatbot() {
         prev[0],
         ...prev.slice(1).concat({
           role: 'bot',
-          text: "Connection error. Please check your internet and try again.",
+          text: 'The server did not answer. Check your connection and ask again.',
         }).slice(-40),
       ]);
     } finally {
@@ -137,124 +172,82 @@ export default function Chatbot() {
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      sendMessage();
+      sendMessage(input);
     }
   };
 
   return (
     <>
-      {/* ── Floating Chat Bubble ── */}
       <button
-        className={`chatbot-bubble ${isOpen ? 'chatbot-bubble--open' : ''}`}
+        className="chatbot-bubble"
+        data-away={(away && !isOpen) || undefined}
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        aria-label={isOpen ? 'Close chat' : 'Open AI chat assistant'}
-        id="chatbot-toggle"
+        aria-label={isOpen ? 'Close chat' : 'Ask a question about my work'}
+        aria-expanded={isOpen}
+        aria-controls="chatbot-panel"
       >
-        {isOpen ? (
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
-        ) : (
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-            <circle cx="9" cy="10" r="1" fill="currentColor" stroke="none" />
-            <circle cx="12" cy="10" r="1" fill="currentColor" stroke="none" />
-            <circle cx="15" cy="10" r="1" fill="currentColor" stroke="none" />
+        {isOpen ? <Cross /> : (
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+            <path d="M20.5 11.2c0 4.3-3.9 7.7-8.7 7.7-1.2 0-2.4-.2-3.4-.6L3.5 20l1.3-4.2A7.2 7.2 0 0 1 3 11.2c0-4.3 3.9-7.7 8.8-7.7s8.7 3.4 8.7 7.7Z" />
           </svg>
         )}
       </button>
 
-      {/* ── Chat Panel ── */}
-      <div className={`chatbot-panel ${isOpen ? 'chatbot-panel--open' : ''}`}>
-        {/* Header */}
+      <section
+        className={`chatbot-panel${isOpen ? ' chatbot-panel--open' : ''}`}
+        id="chatbot-panel"
+        aria-label="Chat about my work"
+        onKeyDown={(event) => { if (event.key === 'Escape') setIsOpen(false); }}
+      >
         <div className="chatbot-header">
-          <div className="chatbot-header__info">
-            <span className="chatbot-header__avatar" aria-hidden="true">MF</span>
-            <span>
-              <span className="chatbot-header__title">Ask my assistant</span>
-              <span className="chatbot-header__status">Answers questions about my work</span>
-            </span>
+          <div>
+            <h2>Ask about my work</h2>
+            <p>An AI answers from my résumé and project notes.</p>
           </div>
-          <button
-            className="chatbot-header__close"
-            onClick={() => setIsOpen(false)}
-            aria-label="Close chat"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
+          <button className="chatbot-header__close" type="button" onClick={() => setIsOpen(false)} aria-label="Close chat">
+            <Cross />
           </button>
         </div>
 
-        {/* Messages */}
-        <div className="chatbot-messages">
-          {messages.map((msg, i) => (
-            <div key={i} className={`chatbot-msg chatbot-msg--${msg.role}`}>
-              {msg.role === 'bot' && (
-                <div className="chatbot-msg__avatar">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
-                  </svg>
-                </div>
-              )}
-              {msg.role === 'bot' ? (
-                <div
-                  className="chatbot-msg__bubble"
-                  dangerouslySetInnerHTML={{ __html: renderMarkdown(msg.text) }}
-                />
-              ) : (
-                <div className="chatbot-msg__bubble">{msg.text}</div>
-              )}
-            </div>
+        <div className="chatbot-messages" role="log" aria-live="polite">
+          {messages.map((message, index) => (
+            message.role === 'bot' ? (
+              <div
+                key={index}
+                className="chatbot-msg chatbot-msg--bot"
+                dangerouslySetInnerHTML={{ __html: renderMarkdown(message.text) }}
+              />
+            ) : (
+              <div key={index} className="chatbot-msg chatbot-msg--user">{message.text}</div>
+            )
           ))}
-          {isLoading && (
-            <div className="chatbot-msg chatbot-msg--bot">
-              <div className="chatbot-msg__avatar">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
-                </svg>
-              </div>
-              <div className="chatbot-msg__bubble chatbot-typing">
-                <span className="chatbot-typing__dot" />
-                <span className="chatbot-typing__dot" />
-                <span className="chatbot-typing__dot" />
-              </div>
+          {messages.length === 1 && !isLoading && (
+            <div className="chatbot-starters">
+              {STARTERS.map((question) => (
+                <button key={question} type="button" onClick={() => sendMessage(question)}>{question}</button>
+              ))}
             </div>
           )}
+          {isLoading && <p className="chatbot-waiting">Writing an answer</p>}
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Input */}
         <div className="chatbot-input">
           <input
             ref={inputRef}
             type="text"
-            placeholder="Ask about projects, skills..."
-            aria-label="Ask about projects, skills..."
+            placeholder="Type a question"
+            aria-label="Your question"
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(event) => setInput(event.target.value)}
             onKeyDown={handleKeyDown}
             disabled={isLoading}
             maxLength={2000}
-            id="chatbot-input-field"
           />
-          <button
-            onClick={sendMessage}
-            disabled={isLoading || !input.trim()}
-            className="chatbot-input__send"
-            aria-label="Send message"
-            title={isLoading || !input.trim() ? "Type a message to send" : "Send message"}
-            id="chatbot-send-btn"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="22" y1="2" x2="11" y2="13" />
-              <polygon points="22 2 15 22 11 13 2 9 22 2" />
-            </svg>
-          </button>
+          <button type="button" onClick={() => sendMessage(input)} disabled={isLoading || !input.trim()}>Send</button>
         </div>
-      </div>
+      </section>
     </>
   );
 }

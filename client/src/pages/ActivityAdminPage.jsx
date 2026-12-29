@@ -215,14 +215,13 @@ export default function ActivityAdminPage() {
       <header className="activity-admin__header">
         <div className="activity-admin__header-inner">
           <div>
-            <Link className="activity-admin__brand" to="/">Muhammad <span>Fasih</span></Link>
-            <p className="activity-admin__eyebrow">Private dashboard</p>
-            <h1>Activity Management</h1>
+            <Link className="activity-admin__brand" to="/">Muhammad Fasih</Link>
+            <h1>Manage activity</h1>
           </div>
           <div className="activity-admin__header-actions">
-            <Link className="btn-secondary" to="/activity" target="_blank" rel="noopener noreferrer">View Public Feed</Link>
+            <Link className="btn-secondary" to="/activity" target="_blank" rel="noopener noreferrer">View public page</Link>
             <button className="btn-secondary" type="button" onClick={handleLogout} disabled={actionId === 'logout'}>
-              {actionId === 'logout' ? 'Signing Out…' : 'Sign Out'}
+              {actionId === 'logout' ? 'Signing out' : 'Sign out'}
             </button>
           </div>
         </div>
@@ -231,11 +230,11 @@ export default function ActivityAdminPage() {
       <div className="activity-admin__content">
         <section className="activity-admin__toolbar" aria-labelledby="activity-list-title">
           <div>
-            <p className="activity-admin__count">{total} {total === 1 ? 'activity' : 'activities'}</p>
-            <h2 id="activity-list-title">All Posts</h2>
+            <p className="activity-admin__count">{total} {total === 1 ? 'post' : 'posts'}</p>
+            <h2 id="activity-list-title">All posts</h2>
           </div>
           <button className="btn-primary" type="button" onClick={() => openForm()} disabled={showForm && !editingActivity}>
-            + Create Activity
+            Create post
           </button>
         </section>
 
@@ -269,24 +268,23 @@ export default function ActivityAdminPage() {
           {listStatus === 'loading' && (
             <div className="activity-admin__loading" aria-busy="true">
               <span className="admin-spinner" aria-hidden="true" />
-              <p role="status">Loading activities…</p>
+              <p role="status">Loading posts</p>
             </div>
           )}
 
           {listStatus === 'error' && (
             <div className="activity-admin__state" role="alert">
-              <h2>Activities could not be loaded</h2>
+              <h2>The posts did not load</h2>
               <p>{errorMessage}</p>
-              <button className="btn-primary" type="button" onClick={() => loadActivities(1)}>Try Again</button>
+              <button className="btn-primary" type="button" onClick={() => loadActivities(1)}>Try again</button>
             </div>
           )}
 
           {listStatus === 'success' && activities.length === 0 && (
             <div className="activity-admin__state">
-              <span aria-hidden="true">MF</span>
-              <h2>No activities yet</h2>
-              <p>Create the first activity as a draft, preview it, then publish when it is ready.</p>
-              <button className="btn-primary" type="button" onClick={() => openForm()}>Create First Activity</button>
+              <h2>No posts yet</h2>
+              <p>Write the first one as a draft, then publish it when it is ready.</p>
+              <button className="btn-primary" type="button" onClick={() => openForm()}>Create post</button>
             </div>
           )}
 
@@ -317,9 +315,9 @@ export default function ActivityAdminPage() {
                         <h3>{activity.title}</h3>
                         <p className="activity-admin-card__excerpt">{activity.content}</p>
                         <p className="activity-admin-card__date">
-                          Activity date: <time dateTime={activity.occurredAt}>{formatActivityDate(activity.occurredAt)}</time>
+                          <time dateTime={activity.occurredAt}>{formatActivityDate(activity.occurredAt)}</time>
                           {activity.updatedAt && (
-                            <> · Updated <time dateTime={activity.updatedAt}>{formatActivityDate(activity.updatedAt, { month: 'short' })}</time></>
+                            <>, updated <time dateTime={activity.updatedAt}>{formatActivityDate(activity.updatedAt, { month: 'short' })}</time></>
                           )}
                         </p>
                       </div>
@@ -350,7 +348,7 @@ export default function ActivityAdminPage() {
                         {activity.featured ? 'Unfeature' : 'Feature'}
                       </button>
                       <button className="activity-admin-card__delete" type="button" onClick={() => deleteActivity(activity)} disabled={isWorking}>
-                        {isWorking ? 'Working…' : 'Delete'}
+                        {isWorking ? 'Working' : 'Delete'}
                       </button>
                     </div>
                   </article>
@@ -367,9 +365,9 @@ export default function ActivityAdminPage() {
                 onClick={() => loadActivities(page + 1, true)}
                 disabled={isLoadingMore}
               >
-                {isLoadingMore ? 'Loading…' : 'Load More'}
+                {isLoadingMore ? 'Loading' : 'Show more'}
               </button>
-              {isLoadingMore && <span className="sr-only" role="status">Loading more activities…</span>}
+              {isLoadingMore && <span className="sr-only" role="status">Loading more posts</span>}
             </div>
           )}
         </section>

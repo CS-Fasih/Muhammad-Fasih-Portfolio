@@ -1,334 +1,77 @@
-/* ============================================
-   BASE
-   Tokens, reset and the pieces every page shares.
-   Light theme: paper white, ink black, a signal red and its stereo partner cyan.
-   ============================================ */
 :root {
-  --paper: #f5f4ef;
-  --paper-2: #eceae2;
-  --card: #ffffff;
-  --ink: #0d0d10;
-  --ink-2: #3b3b44;
-  --muted: #6c6c78;
-  --line: #dddbd2;
-  --line-2: #c4c2b8;
-  --red: #f2331f;
-  --red-deep: #c9210f;
-  --red-tint: #ffe7e2;
-  --cyan: #14c4e4;
-  --cyan-deep: #0a8ea8;
-  --cyan-tint: #dff6fb;
-  --sun: #ffd84a;
-  --sun-tint: #fff5cf;
-  --ok: #128a4f;
+  /* Keeps phones from recolouring the page in their dark mode. */
+  color-scheme: only light;
 
-  --font-display: 'Bricolage Grotesque Variable', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif;
-  --font-sans: 'Instrument Sans Variable', 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  /* The colours of the rooms. */
+  --sea: #0f5a60;
+  --sea-deep: #073b41;
+  --rust: #a63f1f;
+  --ochre: #e8ab58;
+  --plum: #2a1a40;
+  --pale: #d5e4e8;
+  --plaster: #edf3f4;
+  --ink: #0b2a30;
+  --ink-soft: #3f5d63;
+  --line: #b9cdd1;
 
-  --ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --radius: 22px;
-  --radius-sm: 14px;
-  --shadow-sm: 0 1px 2px rgba(13, 13, 16, 0.06), 0 4px 14px rgba(13, 13, 16, 0.05);
-  --shadow: 0 2px 4px rgba(13, 13, 16, 0.05), 0 18px 44px -12px rgba(13, 13, 16, 0.18);
-  --shadow-lg: 0 4px 8px rgba(13, 13, 16, 0.05), 0 36px 80px -24px rgba(13, 13, 16, 0.3);
-
-  --container-max: 1240px;
-  --container-padding: clamp(18px, 4vw, 40px);
-  --bar-height: 76px;
-
-  color-scheme: light;
+  --edge: clamp(1.25rem, 4.4vw, 5rem);
+  --font: 'Commissioner Variable', 'Commissioner Stand-in', system-ui, sans-serif;
 }
 
-*,
-*::before,
-*::after {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+/* Stands in until Commissioner has loaded. Stretched to the same widths, so
+   nothing moves when the real one arrives. */
+@font-face {
+  font-family: 'Commissioner Stand-in';
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  size-adjust: 101.6%;
+  ascent-override: 100.1%;
+  descent-override: 20.3%;
+  line-gap-override: 0%;
 }
 
-html {
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-  scroll-padding-top: var(--bar-height);
-}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
 
 body {
-  overflow-x: hidden;
-  background: var(--paper);
+  margin: 0;
+  background: var(--plaster);
   color: var(--ink);
-  font-family: var(--font-sans);
-  font-size: 16px;
-  font-weight: 400;
+  font-family: var(--font);
+  font-size: 1.0625rem;
   line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
-}
+h1, h2, h3, h4, p, ul, ol, dl, dd, figure { margin: 0; }
 
-img,
-svg,
-canvas {
-  display: block;
-  max-width: 100%;
-}
-
-img {
-  height: auto;
-}
-
-ul,
-ol {
-  list-style: none;
-}
-
-button {
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-input,
-textarea,
-select {
-  font: inherit;
-}
-
-::selection {
-  background: var(--red);
-  color: #fff;
-}
-
-.container {
-  width: 100%;
-  max-width: var(--container-max);
-  margin: 0 auto;
-  padding: 0 var(--container-padding);
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-}
-
-.contact__honeypot {
-  position: absolute !important;
-  width: 1px !important;
-  height: 1px !important;
-  overflow: hidden !important;
-  clip: rect(0 0 0 0) !important;
-  clip-path: inset(50%) !important;
-  white-space: nowrap !important;
-}
-
-a:focus-visible,
-button:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible,
-[tabindex]:focus-visible {
-  outline: 3px solid var(--cyan-deep);
-  outline-offset: 3px;
-}
-
-button:disabled,
-input:disabled,
-textarea:disabled,
-select:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-body.mobile-menu-open {
-  overflow: hidden;
-}
-
-body.mobile-menu-open .chatbot-bubble {
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
-}
-
-/* ============================================
-   BUTTONS
-   .btn is the pill used on the homepage; .btn-primary and .btn-secondary
-   are the same pills under the names the activity and admin pages use.
-   ============================================ */
-.btn,
-.btn-primary,
-.btn-secondary {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 0 26px;
-  overflow: hidden;
-  border: 1.5px solid var(--ink);
-  border-radius: 999px;
-  background: var(--ink);
-  color: #fff;
-  font-family: var(--font-sans);
-  font-size: 15.5px;
+h1, h2, h3 {
+  font-variation-settings: 'FLAR' 100;
   font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  isolation: isolate;
-  transition: color 0.35s ease, border-color 0.35s ease, transform 0.5s var(--ease), box-shadow 0.35s ease;
+  letter-spacing: -0.012em;
 }
 
-/* A red disc grows from the bottom edge on hover. */
-.btn::before,
-.btn-primary::before,
-.btn-secondary::before {
-  position: absolute;
-  z-index: -1;
-  top: 100%;
-  left: 50%;
-  width: 140%;
-  aspect-ratio: 1;
-  content: '';
-  border-radius: 50%;
-  background: var(--red);
-  transform: translate(-50%, 0);
-  transition: transform 0.6s var(--ease);
-}
+img, svg, video, canvas { display: block; max-width: 100%; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.22em; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 
-.btn:hover,
-.btn-primary:hover,
-.btn-secondary:hover {
-  border-color: var(--red);
-  color: #fff;
-  box-shadow: 0 14px 30px -12px rgba(242, 51, 31, 0.6);
-}
+.go, .opening a { display: inline-block; font-weight: 600; text-decoration-thickness: 2px; }
+.go:hover, .opening a:hover { text-decoration-thickness: 4px; }
 
-.btn:hover::before,
-.btn-primary:hover::before,
-.btn-secondary:hover::before {
-  transform: translate(-50%, -62%);
+.opening button {
+  border: 0;
+  padding: 0.85rem 1.7rem;
+  background: #f6f1e8;
+  color: #0b3b40;
+  font-size: 1.12rem;
+  font-weight: 600;
 }
+.opening button:hover { background: #fff; }
 
-.btn:active,
-.btn-primary:active,
-.btn-secondary:active {
-  transform: scale(0.97);
-}
-
-.btn--ghost,
-.btn-secondary {
-  background: transparent;
-  color: var(--ink);
-}
-
-.btn--red {
-  border-color: var(--red);
-  background: var(--red);
-}
-
-.btn--red::before {
-  background: var(--ink);
-}
-
-.btn--red:hover {
-  border-color: var(--ink);
-  box-shadow: 0 14px 30px -12px rgba(13, 13, 16, 0.5);
-}
-
-.btn--light {
-  border-color: #fff;
-  background: #fff;
-  color: var(--ink);
-}
-
-.btn--light::before {
-  background: var(--ink);
-}
-
-.btn--light:hover {
-  border-color: var(--ink);
-  box-shadow: 0 14px 30px -12px rgba(13, 13, 16, 0.5);
-}
-
-.btn__icon {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  transition: transform 0.5s var(--ease);
-}
-
-.btn:hover .btn__icon {
-  transform: translate(3px, -3px);
-}
-
-.btn:hover .btn__icon--down {
-  transform: translateY(3px);
-}
-
-.btn:disabled,
-.btn-primary:disabled,
-.btn-secondary:disabled {
-  box-shadow: none;
-}
-
-.btn:disabled::before,
-.btn-primary:disabled::before,
-.btn-secondary:disabled::before {
-  display: none;
-}
-
-/* ============================================
-   SCROLL TO TOP (activity page)
-   ============================================ */
-.scroll-to-top {
-  position: fixed;
-  z-index: 60;
-  right: 24px;
-  bottom: 24px;
-  display: grid;
-  width: 48px;
-  height: 48px;
-  place-items: center;
-  border: 1.5px solid var(--ink);
-  border-radius: 50%;
-  background: var(--card);
-  color: var(--ink);
-  box-shadow: var(--shadow);
-  animation: pop-in 0.4s var(--ease-back);
-  transition: background 0.25s ease, color 0.25s ease, transform 0.4s var(--ease);
-}
-
-.scroll-to-top:hover {
-  background: var(--ink);
-  color: #fff;
-  transform: translateY(-3px);
-}
-
-@keyframes pop-in {
-  from { opacity: 0; transform: scale(0.6); }
-  to { opacity: 1; transform: none; }
-}
+.access { display: flex; align-items: center; gap: 0.45rem; font-weight: 500; }
+.access svg { flex: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-  }
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
