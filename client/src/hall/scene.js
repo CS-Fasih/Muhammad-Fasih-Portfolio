@@ -37,49 +37,65 @@ const FRONT_UNTIL = 3;
 // screens show more, so its last stretch goes on from there, mirrored each time
 // so that the plaster continues. Baked pictures are dark along their edges, and
 // the trim keeps those out.
-const WING = { from: 10, to: 17, high: 9.8 };
+const WING = { from: 10, to: 17 };
 const TRIM = { from: 10.5, to: 16.4, high: 9.4 };
-const LIFT = 0.006;
+const STEP = 1.3; // the ledge at the foot of the wall, towards the water
+const FAR = 40;
+const LIFT = 0.03;
 
-// Where a point of one wing sits in the baked picture.
-function wingPicture({ index, attributes: { position, uv } }, side) {
-  const found = new Map();
+// The baked picture on one flat rectangle, as a function of two of its axes.
+function pictureOn({ index, attributes: { position, uv } }, belongs, u, v) {
+  const corners = [];
   for (let i = 0; i < index.count; i += 3) {
-    const corners = [0, 1, 2].map((k) => index.getX(i + k));
-    const onWing = corners.every((at) => Math.abs(position.getZ(at)) < 0.02 && position.getX(at) * side > WING.from - 0.02);
-    if (onWing) corners.forEach((at) => found.set(`${Math.round(position.getX(at) * side)},${position.getY(at) > 1 ? 'top' : 'foot'}`, [uv.getX(at), uv.getY(at)]));
+    const triangle = [0, 1, 2].map((k) => index.getX(i + k)).map((at) => ({
+      at: [position.getX(at), position.getY(at), position.getZ(at)],
+      uv: [uv.getX(at), uv.getY(at)],
+    }));
+    if (triangle.every(({ at }) => belongs(at))) corners.push(...triangle);
   }
-  const [origin, across, up] = [`${WING.from},foot`, `${WING.to},foot`, `${WING.from},top`].map((key) => found.get(key));
+  const range = (axis) => [Math.min, Math.max].map((pick) => pick(...corners.map(({ at }) => at[axis])));
+  const [[u0, u1], [v0, v1]] = [range(u), range(v)];
+  const [origin, across, up] = [[u0, v0], [u1, v0], [u0, v1]].map(([x, y]) => (
+    corners.find(({ at }) => Math.abs(at[u] - x) < 0.02 && Math.abs(at[v] - y) < 0.02)?.uv));
   if (!origin || !across || !up) return null;
-  return (x, y) => origin.map((from, k) => from + (across[k] - from) * ((x - WING.from) / (WING.to - WING.from)) + (up[k] - from) * (y / WING.high));
+  return (x, y) => origin.map((from, k) => from + (across[k] - from) * ((x - u0) / (u1 - u0)) + (up[k] - from) * ((y - v0) / (v1 - v0)));
 }
 
 function moreWall(geometry) {
+  const near = (value, wanted) => Math.abs(value - wanted) < 0.02;
   const points = [];
   const pictures = [];
+  const quad = (corners) => [0, 1, 2, 0, 2, 3].forEach((k) => {
+    const [point, picture] = corners[k];
+    points.push(...point);
+    pictures.push(...picture);
+  });
+  const ledge = pictureOn(geometry, ([, , z]) => near(z, STEP), 0, 1);
+  const ledgeTop = pictureOn(geometry, ([, y, z]) => near(y, 0) && z > -0.02, 0, 2);
+
   [-1, 1].forEach((side) => {
-    const picture = wingPicture(geometry, side);
-    if (!picture) return;
-    // A rectangle from x0 to x1 and y0 to y1 that shows the wing from s0 to s1.
-    const tile = ([x0, x1], [y0, y1], [s0, s1], [t0, t1]) => {
-      [[x0, y0, s0, t0], [x1, y0, s1, t0], [x1, y1, s1, t1], [x0, y0, s0, t0], [x1, y1, s1, t1], [x0, y1, s0, t1]].forEach(([x, y, s, t]) => {
-        points.push(x * side, y, LIFT);
-        pictures.push(...picture(s, t));
-      });
-    };
+    const wing = pictureOn(geometry, ([x, , z]) => near(z, 0) && x * side > WING.from - 0.02, 0, 1);
+    if (!wing || !ledge || !ledgeTop) return;
+    // Wall from x0 to x1 and y0 to y1 that shows the wing from s0 to s1.
+    const wall = ([x0, x1], [y0, y1], [s0, s1], [t0, t1]) => quad([[x0, y0, s0, t0], [x1, y0, s1, t0], [x1, y1, s1, t1], [x0, y1, s0, t1]]
+      .map(([x, y, s, t]) => [[x * side, y, LIFT], wing(s * side, t)]));
     const { from, to, high } = TRIM;
     const wide = to - from;
     const above = [[high, high + 5], [high, high - 5]];
-    for (let step = 0; step < 4; step += 1) {
-      const x = [to + step * wide, to + (step + 1) * wide];
+    for (let x = to, step = 0; x < FAR; x += wide, step += 1) {
       const across = step % 2 ? [from, to] : [to, from];
-      tile(x, [-0.2, high], across, [0.1, high]);
-      tile(x, above[0], across, above[1]);
+      wall([x, x + wide], [-0.2, high], across, [0.1, high]);
+      wall([x, x + wide], above[0], across, above[1]);
     }
-    tile([from, to], above[0], [from, to], above[1]);
-    tile([from - wide, from], above[0], [to, from], above[1]);
-    tile([0, from - wide], above[0], [to - (from - wide), to], above[1]);
+    wall([from, to], above[0], [from, to], above[1]);
+    wall([from - wide, from], above[0], [to, from], above[1]);
+    wall([0, from - wide], above[0], [to - (from - wide), to], above[1]);
+
+    const [inside, outside] = [(WING.to - 0.6) * side, FAR * side];
+    quad([[inside, -0.2], [outside, -0.2], [outside, 0], [inside, 0]].map(([x, y]) => [[x, y, STEP + 0.004], ledge(inside, y)]));
+    quad([[inside, 0], [outside, 0], [outside, STEP], [inside, STEP]].map(([x, z]) => [[x, 0.004, z], ledgeTop(inside, z)]));
   });
+
   const more = new BufferGeometry();
   more.setAttribute('position', new Float32BufferAttribute(points, 3));
   more.setAttribute('uv', new Float32BufferAttribute(pictures, 2));
