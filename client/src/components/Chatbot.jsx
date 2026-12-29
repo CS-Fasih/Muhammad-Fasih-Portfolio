@@ -56,6 +56,7 @@ const STARTERS = ['What does he do at NED University?', 'Which Android apps has 
 
 export default function Chatbot() {
   const [isOpen, setIsOpen] = useState(false);
+  const [away, setAway] = useState(false);
   const [messages, setMessages] = useState([
     {
       role: 'bot',
@@ -66,6 +67,27 @@ export default function Chatbot() {
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+
+  // The phone menu opens the chat too.
+  useEffect(() => {
+    const open = () => setIsOpen(true);
+    window.addEventListener('open-chat', open);
+    return () => window.removeEventListener('open-chat', open);
+  }, []);
+
+  // On phones the button steps aside while you read on, and returns when you
+  // scroll back a little.
+  useEffect(() => {
+    let last = window.scrollY;
+    const follow = () => {
+      const y = window.scrollY;
+      if (Math.abs(y - last) < 12) return;
+      setAway(y > last && y > 200);
+      last = y;
+    };
+    window.addEventListener('scroll', follow, { passive: true });
+    return () => window.removeEventListener('scroll', follow);
+  }, []);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -156,6 +178,7 @@ export default function Chatbot() {
     <>
       <button
         className="chatbot-bubble"
+        data-away={(away && !isOpen) || undefined}
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         aria-label={isOpen ? 'Close chat' : 'Ask a question about my work'}

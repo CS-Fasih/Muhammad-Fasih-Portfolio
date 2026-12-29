@@ -45,10 +45,13 @@ node tools/hall/stills.mjs
 
 ## Changing things
 
-- **A phone's screen:** replace `client/public/hall/app-<slug>.webp` (640 px wide).
+- **A phone's screen:** replace `client/public/hall/app-<slug>.webp`. Use 640 by 1416
+  pixels, the shape of the phones, or the sides are cut off.
   The order of the phones is `PHONE_ORDER` in `client/src/hall/layout.js`.
 - **Astra's layers:** `client/public/hall/astra-*.webp`, one transparent picture per
   layer, all the same size as the screen.
-- **Where the camera goes:** `client/src/hall/path.js`. No new bake is needed.
+- **Where the camera goes:** `client/src/hall/path.js`. No new bake is needed. On
+  upright screens each stop names what it shows, and the scene fits that between the
+  bar and the words, whatever the size of the phone.
 - **Walls, colours, objects:** edit `building.py` or `exhibits.py`, then bake the
   groups that changed. Light bounces between rooms, so bake the neighbours too.

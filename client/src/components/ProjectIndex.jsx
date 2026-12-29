@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { groups, projects } from '../data/projects';
+import { groups, iconFile, projects } from '../data/projects';
 import Access from './Access';
 
 const inGroup = (id) => projects.filter((project) => project.group === id);
-const firstShot = (project) => project.page?.shots?.[0];
+const still = ({ page }) => page?.still && [...page.still, 'wide'];
+const firstShot = (project) => project.page?.shots?.[0] ?? project.picture ?? still(project);
 
 function Row({ project, onShow }) {
   const { name, slug, icon, line, stack, status, live, page, repo, year } = project;
@@ -16,7 +17,7 @@ function Row({ project, onShow }) {
   return (
     <li className="row" data-link={Boolean(page || repo) || undefined} onPointerEnter={show} onFocus={show}>
       <div className="row__icon">
-        {icon && <img src={`/work/icons/${icon}.${icon === 'viewza' || icon === 'shrinkshift' ? 'svg' : 'webp'}`} width="52" height="52" alt="" loading="lazy" />}
+        {icon && <img src={iconFile(icon)} width="52" height="52" alt="" loading="lazy" />}
       </div>
       <div className="row__main">
         <h4>{title}</h4>

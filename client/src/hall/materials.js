@@ -170,13 +170,13 @@ export function shadowMaterial() {
 
 export function waterMaterial(reflection) {
   return new ShaderMaterial({
-    uniforms: { uTime: shared.uTime, uReflect: { value: reflection }, uView: { value: new Vector2(1, 1) }, uDeep: { value: rgb('#07343a') } },
+    uniforms: { uTime: shared.uTime, uReflect: { value: reflection }, uView: { value: new Vector2(1, 1) }, uDeep: { value: rgb('#07343a') }, uCalm: { value: new Vector2(-1, 0) } },
     vertexShader: /* glsl */ `
       varying vec3 vWorld;
       void main() { vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }
     `,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uReflect; uniform vec2 uView; uniform vec3 uDeep; uniform float uTime; varying vec3 vWorld;
+      uniform sampler2D uReflect; uniform vec2 uView, uCalm; uniform vec3 uDeep; uniform float uTime; varying vec3 vWorld;
       ${DITHER}
       float noise(vec2 p) {
         vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -193,6 +193,8 @@ export function waterMaterial(reflection) {
         vec3 mirror = texture2D(uReflect, clamp(at, .001, .999)).rgb;
         float facing = clamp(eye.y + slope.y * .03, 0., 1.);
         float fresnel = .08 + .84 * pow(1. - facing, 4.5);
+        // Words stand on the near water of phones, so it turns still and dark there.
+        fresnel *= smoothstep(uCalm.x, uCalm.y, gl_FragCoord.y / uView.y);
         gl_FragColor = vec4(dither(mix(uDeep, mirror, fresnel)), 1.);
       }
     `,

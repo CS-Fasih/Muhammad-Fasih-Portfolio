@@ -5,6 +5,8 @@
 // wall:   the text beside the exhibit in the walk-through (featured ones only)
 // page:   turns the project into its own page at /work/<slug>
 // shots:  real screenshots in public/work, [file, description, 'wide' for landscape]
+// picture: one real screen for projects without a page, same form as a shot
+// Small square pictures for phones are in public/work/thumbs/<slug>.webp.
 
 const gh = (name) => `https://github.com/CS-Fasih/${name}`;
 
@@ -30,7 +32,7 @@ export const projects = [
     stack: 'Unity 6, C#, OpenXR, Meta Quest, Blender, Python',
     line: 'Inspect a real footbridge for damage in VR, without travelling there.',
     wall: 'An engineer puts on a Meta Quest and checks a real footbridge in Gulistan-e-Johar for damage without going there. Outline a crack and the app estimates its size, then writes the report.',
-    wallNote: 'The bridge in this room is a stand-in, modelled for this page.',
+    wallNote: 'This bridge is a stand-in, not the real model.',
     page: {
       intro: 'A proof of concept for Meta Quest. An engineer walks around a 3D copy of a real pedestrian bridge in Karachi, marks the damage and leaves with a report.',
       sections: [
@@ -82,6 +84,7 @@ export const projects = [
     access: 'private',
     status: 'In development',
     stack: 'Unity 6, C#, Blender',
+    picture: ['subway-sprint', 'The runner, a boy with curly hair, headphones and a backpack', 'wide'],
     line: 'Three-lane runner for Android, with a character modelled, rigged and animated in Blender.',
   },
   {
@@ -149,7 +152,7 @@ export const projects = [
     access: 'private',
     icon: 'kingside',
     stack: 'JavaScript, Capacitor, Java, Stockfish 17.1, MQTT',
-    line: 'Chess with a friend online, over Bluetooth, or on a hotspot with no internet.',
+    line: 'Chess with a friend online, or nearby with no internet at all.',
     wall: 'Chess against a friend online, over Bluetooth, or on a shared hotspot with no internet at all. Fifteen bots, about 120,000 puzzles, and a Stockfish review that runs on the phone.',
     page: {
       intro: 'Two-player chess for Android. No account and no sign-up: tap Play and you are matched with whoever else is looking, or play the person next to you without any internet.',
@@ -448,6 +451,7 @@ export const projects = [
     repo: gh('Subscription-monitoring-app'),
     icon: 'tally',
     stack: 'Flutter, Dart',
+    picture: ['tally', 'Overview of subscriptions on a phone'],
     line: 'Subscription tracker with renewals, budgets and exports, kept on the device.',
   },
 
@@ -502,7 +506,7 @@ export const projects = [
     stack: 'PyTorch, YOLOv11x-seg, EfficientNet-B2, Qwen2.5-VL, FastAPI, React',
     line: 'Ask a satellite image a question in plain language.',
     wall: 'Ask a satellite image a question in plain language. A router picks the right model: one outlines buildings, one reads land use, one answers in words. My final year project.',
-    wallNote: 'The city and its colours are an illustration, not model output.',
+    wallNote: 'An illustration, not output of the model.',
     page: {
       intro: 'My final year project at Dawood University, built in a team. You upload a satellite image and ask about it in plain language. A small model decides which specialist should answer, and the results come back as one report.',
       sections: [
@@ -564,6 +568,7 @@ export const projects = [
     access: 'open',
     repo: gh('Smart-Traffic-Signal-Timing'),
     stack: 'React, Python',
+    picture: ['smart-traffic-signal', 'Simulator with a grid of traffic lights', 'wide'],
     line: 'Tunes green lights across a grid and compares three search algorithms. Team project.',
   },
   {
@@ -597,6 +602,7 @@ export const projects = [
     repo: gh('OpSecGuard-API'),
     live: 'https://opsecguard-app.vercel.app',
     stack: 'Python, FastAPI, RE2, Docker',
+    picture: ['opsecguard', 'Log lines with the keys and passwords replaced', 'wide'],
     line: 'Strips keys and passwords out of server logs: 30,000 lines a second, 48 ms at P99.',
   },
   {
@@ -607,6 +613,7 @@ export const projects = [
     access: 'open',
     repo: gh('Endpoint-Security-Quarantine-Tool-for-Linux'),
     stack: 'C, POSIX, inotify, ClamAV, Electron',
+    picture: ['sentinel', 'Sentinel window with the scan log and quarantine', 'wide'],
     line: 'Linux service that scans new files the moment they appear and locks away infected ones.',
   },
   {
@@ -667,6 +674,7 @@ export const projects = [
     access: 'private',
     live: 'https://www.aidlpk.com',
     stack: 'React, Vercel',
+    picture: ['aidl-website', 'Start page of the AIDL site', 'wide'],
     line: 'Company site and admin panel for a supplier of laboratory, testing and medical equipment.',
   },
   {
@@ -677,6 +685,7 @@ export const projects = [
     access: 'private',
     live: 'https://cs-fasih.github.io/Office_Ticketing_System/',
     stack: 'React, TypeScript, Supabase',
+    picture: ['deskflow', 'Admin overview with open tickets and workload', 'wide'],
     line: 'Office ticketing with admin and employee portals, time tracking and approval. Live as a demo.',
   },
   {
@@ -696,6 +705,7 @@ export const projects = [
     access: 'open',
     repo: gh('TrueCost'),
     stack: 'React, TypeScript, Express, PostgreSQL',
+    picture: ['truecost', 'Search field for a product link', 'wide'],
     line: 'Tracks a product’s price across shops and says whether to buy now or wait.',
   },
   {
@@ -706,6 +716,7 @@ export const projects = [
     access: 'open',
     repo: gh('KARTEVO'),
     stack: 'MongoDB, Express, React, Node.js',
+    picture: ['kartevo', 'Kartevo start page', 'wide'],
     line: 'Marketplace for informal sellers in Pakistan, with WhatsApp sign-up and cash on delivery.',
   },
   {
@@ -716,6 +727,7 @@ export const projects = [
     access: 'open',
     repo: gh('deep-ocean-atlas'),
     stack: 'React, TypeScript, SVG',
+    picture: ['ocean-descent', 'The first metres of the descent', 'wide'],
     line: 'Scroll from the surface to 10,994 metres and meet 36 animals on the way.',
   },
   {
@@ -726,6 +738,7 @@ export const projects = [
     access: 'open',
     repo: gh('SubRecord'),
     stack: 'JavaScript, Node.js',
+    picture: ['subrecord', 'Subscription overview', 'wide'],
     line: 'Keeps an eye on recurring subscriptions and warns before each renewal.',
   },
 
@@ -781,6 +794,8 @@ export const projects = [
     line: 'Food delivery with restaurant listings, a cart and order tracking.',
   },
 ];
+
+export const iconFile = (icon) => `/work/icons/${icon}.${icon === 'viewza' || icon === 'shrinkshift' ? 'svg' : 'webp'}`;
 
 export const bySlug = Object.fromEntries(projects.map((project) => [project.slug, project]));
 export const pages = projects.filter((project) => project.page);

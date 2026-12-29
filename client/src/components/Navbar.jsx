@@ -64,6 +64,10 @@ export default function Navbar({ over = false }) {
           <Link key={to} to={to} aria-current={to === pathname ? 'page' : undefined} onClick={() => setOpen(false)}>{label}</Link>
         ))}
         <a href={contactLinks.resume} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>Résumé</a>
+        <div className="bar__more">
+          <button type="button" onClick={() => { setOpen(false); window.dispatchEvent(new Event('open-chat')); }}>Ask about my work</button>
+          <a href={`mailto:${contactLinks.email}`}>{contactLinks.email}</a>
+        </div>
       </nav>
     </header>
   );

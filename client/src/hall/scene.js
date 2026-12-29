@@ -9,7 +9,7 @@ import {
   skyMaterial, starMaterial, waterMaterial,
 } from './materials';
 import { ASTRA, ASTRA_AT, BURPLINGS_AT, CITY_AT, DEG, FIRST_PHONE, PHONES, PHONE_ORDER, place } from './layout';
-import { tallAt, wideAt } from './path';
+import { createTallPath, wideAt } from './path';
 
 const clamp = (value, min = 0, max = 1) => Math.min(Math.max(value, min), max);
 const smooth = (from, to, value) => {
@@ -155,9 +155,14 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
   const raycaster = new Raycaster();
   const abort = new AbortController();
   const small = Math.min(window.innerWidth, window.innerHeight) < 700;
+  // Phones with enough memory get the full-size light pictures as well.
+  const roomy = !small || (navigator.deviceMemory ?? 4) >= 6;
 
   const size = { width: 1, height: 1, ratio: 1 };
-  const view = { u: 0, target: 0, px: 0, py: 0, tx: 0, ty: 0 };
+  // On upright screens: the part of the picture that no words cover, in pixels.
+  const frame = { top: 60, bottom: 0 };
+  let tallAt = null;
+  const view = { u: 0, target: 0, px: 0, py: 0, tx: 0, ty: 0, rest: 0, drift: 0 };
   const pose = {};
   const labels = new Map();
   const disposables = [];
@@ -167,37 +172,49 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
   let disposed = false;
   let previous = 0;
   let lastDraw = 0;
+  let playing = false;
   let slowFrames = 0;
 
   // ---------------------------------------------------------------- pictures
-  const loadPicture = (url) => new Promise((resolve, reject) => {
-    const image = new Image();
-    image.decoding = 'async';
-    image.onload = () => {
-      const texture = new Texture(image);
-      texture.colorSpace = NoColorSpace;
-      texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-      texture.minFilter = LinearMipmapLinearFilter;
-      texture.magFilter = LinearFilter;
-      texture.needsUpdate = true;
-      disposables.push(texture);
-      resolve(texture);
-    };
-    image.onerror = () => reject(new Error(`Could not load ${url}`));
-    image.src = url;
-  });
+  // Decoded away from the main thread, so arriving pictures never stop the camera.
+  const loadPicture = async (url) => {
+    const response = await fetch(url, { signal: abort.signal });
+    if (!response.ok) throw new Error(`Could not load ${url}`);
+    const bitmap = await createImageBitmap(await response.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const texture = new Texture(bitmap);
+    texture.flipY = false;
+    texture.colorSpace = NoColorSpace;
+    texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    texture.minFilter = LinearMipmapLinearFilter;
+    texture.magFilter = LinearFilter;
+    texture.needsUpdate = true;
+    // Once it is on the graphics card, the copy in memory can go.
+    texture.onUpdate = () => bitmap.close();
+    disposables.push(texture);
+    return { texture, ratio: bitmap.height / bitmap.width };
+  };
+
+  // Uploads one picture per frame at most.
+  let queue = Promise.resolve();
+  const inTurn = () => {
+    const turn = queue.then(() => new Promise((resolve) => { window.requestAnimationFrame(resolve); }));
+    queue = turn;
+    return turn;
+  };
 
   const fades = new Set();
   const dress = async (material, url) => {
-    const texture = await loadPicture(url).catch(() => null);
-    if (disposed || !texture) return null;
-    renderer.initTexture(texture);
-    material.uniforms.map.value = texture;
+    const picture = await loadPicture(url).catch(() => null);
+    if (disposed || !picture) return null;
+    await inTurn();
+    if (disposed) return null;
+    renderer.initTexture(picture.texture);
+    material.uniforms.map.value = picture.texture;
     fades.add(material);
     dirty = true;
-    return texture;
+    return picture;
   };
-  const baked = (name) => `${base}${name}${small ? '_s' : ''}.webp`;
+  const baked = (name) => `${base}${name}${roomy ? '' : '_s'}.webp`;
 
   // ------------------------------------------------------- sky, sea and water
   const add = (object, order = 0) => {
@@ -331,8 +348,8 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
 
     const screen = (index) => {
       const mesh = phoneScreens[index];
-      return dress(mesh.material, `${base}app-${mesh.userData.slug}.webp`).then((texture) => {
-        if (texture) fitPicture(mesh.geometry, mesh.userData.ratio, texture.image.height / texture.image.width);
+      return dress(mesh.material, `${base}app-${mesh.userData.slug}.webp`).then((picture) => {
+        if (picture) fitPicture(mesh.geometry, mesh.userData.ratio, picture.ratio);
       });
     };
 
@@ -381,27 +398,44 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
 
   // ------------------------------------------------------------------- camera
   const aim = (target) => {
-    const keys = tall ? tallAt : wideAt;
-    keys(view.u, pose);
+    (tall ? tallAt : wideAt)(view.u, pose);
     const aspect = size.width / size.height;
     // Landscape keys give a vertical angle at 16:9; narrower windows keep the
-    // same width instead. Upright keys give the horizontal angle.
-    const half = Math.tan((pose.fov * DEG) / 2);
+    // same width instead. Upright keys are already fitted to this screen.
+    const half = tall ? pose.tan : Math.tan((pose.fov * DEG) / 2);
     const vertical = tall ? half / aspect : Math.max(half, (half * 1.62) / aspect);
     target.fov = (Math.atan(vertical) * 2) / DEG;
     target.aspect = aspect;
-    const sway = tall ? 0.12 : 0.34;
-    target.position.set(...place(pose.x + view.px * sway, pose.y, pose.z - view.py * sway * 0.35));
-    target.rotation.set(pose.pitch * DEG, -(pose.yaw - view.px * 0.7) * DEG, 0);
+    if (tall) {
+      // Walk round the exhibit, keeping it in front.
+      const turn = (view.px + view.drift) * 7 * DEG;
+      const aside = pose.reach * Math.tan(turn);
+      const yaw = pose.yaw * DEG;
+      target.position.set(...place(pose.x + Math.cos(yaw) * aside, pose.y - Math.sin(yaw) * aside, pose.z));
+      target.rotation.set(pose.pitch * DEG, turn * 0.94 - yaw, 0);
+    } else {
+      target.position.set(...place(pose.x + view.px * 0.34, pose.y, pose.z - view.py * 0.34 * 0.35));
+      target.rotation.set(pose.pitch * DEG, -(pose.yaw - view.px * 0.7) * DEG, 0);
+    }
     target.updateProjectionMatrix();
-    target.projectionMatrix.elements[8] = -pose.sx * clamp((aspect - 1) / 0.6);
+    target.projectionMatrix.elements[8] = -pose.sx * (tall ? 1 : clamp((aspect - 1) / 0.6));
     target.projectionMatrix.elements[9] = -pose.hy;
     target.projectionMatrixInverse.copy(target.projectionMatrix).invert();
     target.updateMatrixWorld();
   };
 
   // ---------------------------------------------------------------- animation
+  // A value from 0 to 1 that runs up while `on` holds and quickly back after.
+  const plays = new Map();
+  const play = (name, on, seconds, dt) => {
+    const value = clamp((plays.get(name) ?? 0) + (on ? dt / seconds : -dt * 2.5));
+    plays.set(name, value);
+    if (value > 0 && value < 1) playing = true;
+    return value;
+  };
+
   const animate = (dt) => {
+    playing = false;
     const { u } = view;
     shared.uTime.value += dt;
     sky.position.copy(camera.position);
@@ -412,10 +446,14 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
       if (ready.value === 1) fades.delete(material);
     });
 
-    const outline0 = smooth(0.72, 1.12, u);
+    // With a mouse wheel these follow the scroll. On a phone a swipe lands on
+    // the exhibit, and then they play by themselves.
+    const outline0 = tall ? play('marks', u > 0.86 && u < 1.96, 1.5, dt) : smooth(0.72, 1.12, u);
     marks.forEach((mark, index) => { mark.mesh.material.uniforms.uDraw.value = smooth(index * 0.3, 0.7 + index * 0.3, outline0); });
 
-    const open = smooth(ASTRA_AT + 0.14, ASTRA_AT + 0.46, u) * (1 - smooth(ASTRA_AT + 0.74, ASTRA_AT + 0.98, u));
+    const open = tall
+      ? smooth(0, 1, play('astra', u > ASTRA_AT + 0.3 && u < ASTRA_AT + 0.9, 1.1, dt))
+      : smooth(ASTRA_AT + 0.14, ASTRA_AT + 0.46, u) * (1 - smooth(ASTRA_AT + 0.74, ASTRA_AT + 0.98, u));
     layers.forEach(({ mesh, material, travel, rest }) => {
       mesh.position.z = rest + travel * open;
       material.uniforms.uSheet.value = smooth(0.02, 0.3, open);
@@ -438,13 +476,15 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
     });
 
     const scan = city.material.uniforms.uScan;
-    scan.value = -0.05 + 1.15 * smooth(CITY_AT + 0.16, CITY_AT + 0.62, u);
+    scan.value = -0.05 + 1.15 * (tall
+      ? smooth(0, 1, play('scan', u > CITY_AT + 0.22, 2.4, dt))
+      : smooth(CITY_AT + 0.16, CITY_AT + 0.62, u));
     stars.visible = u > ASTRA_AT - 1.2 && u < CITY_AT + 0.1;
   };
 
   const alive = () => {
     const { u } = view;
-    if (fades.size) return true;
+    if (fades.size || playing) return true;
     if (u < 1.05) return true;
     return u > ASTRA_AT - 0.6 && u < CITY_AT + 0.1;
   };
@@ -501,6 +541,11 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
     water.material.uniforms.uView.value.copy(pixels);
     stars.material.uniforms.uScale.value = pixels.y;
     tall = wantTall();
+    if (tall) {
+      const bottom = frame.bottom || size.height * 0.62;
+      tallAt = createTallPath({ ...size, top: frame.top, bottom });
+      water.material.uniforms.uCalm.value.set(1 - (bottom + 175) / size.height, 1 - (bottom + 25) / size.height);
+    } else water.material.uniforms.uCalm.value.set(-1, 0);
     dirty = true;
   };
 
@@ -512,7 +557,11 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
     view.u += Math.abs(move) < 1e-4 ? move : move * ease;
     view.px += (view.tx - view.px) * (1 - Math.exp(-dt * 4));
     view.py += (view.ty - view.py) * (1 - Math.exp(-dt * 4));
-    const swaying = Math.abs(view.tx - view.px) + Math.abs(view.ty - view.py) > 0.002;
+    // Arriving on a phone, the camera swings once or twice before it stands still.
+    view.rest = tall && Math.abs(move) < 0.004 ? view.rest + dt : 0;
+    const drift = view.rest < 7 ? 0.42 * Math.sin(view.rest * 1.5) * Math.exp(-view.rest / 2.2) : 0;
+    view.drift += (drift - view.drift) * (1 - Math.exp(-dt * 5));
+    const swaying = tall && view.rest < 7.5 ? view.rest > 0 : Math.abs(view.tx - view.px) + Math.abs(view.ty - view.py) > 0.002;
     const moving = Math.abs(move) > 1e-4 || swaying || dirty;
     // Water, stars and monsters do not need every frame.
     if (!moving && !(alive() && now - lastDraw > 30)) return;
@@ -532,7 +581,7 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
     }
   };
 
-  size.ratio = Math.min(window.devicePixelRatio || 1, small ? 1.75 : 2);
+  size.ratio = Math.min(window.devicePixelRatio || 1, roomy ? 2 : 1.75);
   resize();
   const observer = new ResizeObserver(resize);
   observer.observe(canvas.parentElement);
@@ -544,6 +593,11 @@ export default function createHall({ canvas, base = '/hall/', onReady, onError }
     setTarget(u) { view.target = u; },
     jump(u) { view.target = u; view.u = u; dirty = true; },
     setPointer(x, y) { view.tx = x; view.ty = y; },
+    setFrame(top, bottom) {
+      if (frame.top === top && frame.bottom === bottom) return;
+      Object.assign(frame, { top, bottom });
+      resize();
+    },
     setLabel(name, element) {
       if (element) labels.set(name, element);
       else labels.delete(name);

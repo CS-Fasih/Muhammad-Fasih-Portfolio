@@ -21,7 +21,7 @@ const temporary = mkdtempSync(path.join(tmpdir(), 'stills-'));
 const only = process.argv[2]?.split(',');
 
 // name, where on the walk
-const ROOMS = [['hero', 0.02], ['bridge', 1.45], ['apps', 2.46], ['astra', 9.62], ['burplings', 10.5], ['city', 11.7]];
+const ROOMS = [['hero', 0], ['bridge', 1.45], ['apps', 2.46], ['astra', 9.62], ['burplings', 10.5], ['city', 11.7]];
 // name, camera x, y, z, yaw, pitch, fov, walk position for the animations
 const PAGES = [
   ['hall-bridge', [0.9, -0.9, 1.72, 4, 7.5, 50], 1.5],
@@ -43,7 +43,7 @@ async function open(width, height, deviceScaleFactor) {
   await page.goto(site, { waitUntil: 'load' });
   await page.waitForFunction(() => document.querySelector('.walk__stage')?.dataset.mode === 'live', null, { timeout: 60000 });
   await page.waitForLoadState('networkidle');
-  await page.addStyleTag({ content: '.bar, .opening, .words, .chatbot-bubble { display: none !important } .walk__stage::after { content: none !important }' });
+  await page.addStyleTag({ content: '.bar, .opening, .words, .chatbot-bubble { opacity: 0 !important } .walk__stage::after { content: none !important }' });
   await page.waitForTimeout(800);
   return page;
 }
@@ -59,8 +59,11 @@ const wanted = (name) => !only || only.includes(name);
 async function rooms(width, height, scale, suffix, quality, crop) {
   const page = await open(width, height, scale);
   for (const [name, u] of ROOMS.filter(([room]) => wanted(room))) {
+    // On upright screens the opening keeps the framing of the page. The other
+    // rooms are shown as 4:5 pictures there, with the words below them.
+    if (crop < 1 && name !== 'hero') await page.evaluate(([top, bottom]) => window.hall.setFrame(top, bottom), [22, height * crop - 14]);
     await page.evaluate((at) => window.hall.jump(at), u);
-    await page.waitForTimeout(name === 'burplings' ? 2600 : 700);
+    await page.waitForTimeout(3000);
     save(await shoot(page, name + suffix), `hall/still-${name}${suffix}.webp`, quality, name === 'hero' ? 1 : crop);
   }
   await page.close();
@@ -98,6 +101,6 @@ async function preview() {
   await page.close();
 }
 
-await Promise.all([rooms(1600, 900, 1, '', 80, 1), rooms(390, 844, 2, '-tall', 78, 0.6)]);
+await Promise.all([rooms(1600, 900, 1, '', 80, 1), rooms(412, 839, 2, '-tall', 80, (412 * 1.25) / 839)]);
 await Promise.all([pages(), preview()]);
 await browser.close();

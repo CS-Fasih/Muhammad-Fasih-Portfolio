@@ -1,17 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { bySlug } from '../data/projects';
+import { useNavigate } from 'react-router-dom';
+import { bySlug, iconFile } from '../data/projects';
 import { ASTRA_AT, BURPLINGS_AT, CITY_AT, FIRST_PHONE, PHONE_ORDER } from '../hall/layout';
+import useMedia, { UPRIGHT } from '../hooks/useMedia';
+import usePageWall from '../hooks/usePageWall';
+import useStops from '../hooks/useStops';
 import { hasFinePointer, prefersReducedMotion } from '../hooks/useMotion';
-import Access from './Access';
 import Opening from './Opening';
 import StillWalk from './StillWalk';
 import Words from './Words';
 
 // How tall each stretch of the walk is, in screens.
-const LENGTHS = [1.1, 1.9, ...PHONE_ORDER.map(() => 0.75), 2.1, 1.25, 2, 1.5];
-const TOTAL = LENGTHS.reduce((sum, length) => sum + length, 0);
-const STARTS = LENGTHS.map((_, index) => LENGTHS.slice(0, index).reduce((sum, length) => sum + length, 0));
+const measure = (lengths) => ({
+  lengths,
+  total: lengths.reduce((sum, length) => sum + length, 0),
+  starts: lengths.map((_, index) => lengths.slice(0, index).reduce((sum, length) => sum + length, 0)),
+});
+const WIDE = measure([1.1, 1.9, ...PHONE_ORDER.map(() => 0.75), 2.1, 1.25, 2, 1.5]);
+const TALL = measure([0.9, 1.15, ...PHONE_ORDER.map(() => 0.8), 1.25, 1, 1.35, 1]);
+
+// On phones a swipe comes to rest at one of these places.
+const STOPS = [0, 1.4, ...PHONE_ORDER.map((_, index) => FIRST_PHONE + index + 0.49), ASTRA_AT + 0.6, BURPLINGS_AT + 0.48, CITY_AT + 0.6];
+
+const screensTo = ({ lengths, starts }, u) => {
+  const index = Math.min(Math.floor(u), lengths.length - 1);
+  return starts[index] + (u - index) * lengths[index];
+};
 
 // [scene, wall colour, from, to] in walk units; between scenes no words show.
 const SCENES = [
@@ -38,6 +52,9 @@ function wallAt(u) {
   return 'pale';
 }
 
+// Height of the bar on top on phones, plus some air.
+const BAR = 62;
+
 // Some visitors asked their device for less motion or less data.
 const wantsStill = () => prefersReducedMotion() || Boolean(navigator.connection?.saveData);
 
@@ -47,60 +64,88 @@ export default function Walk() {
 }
 
 function LiveWalk({ onFail }) {
+  const upright = useMedia(UPRIGHT);
+  const plan = upright ? TALL : WIDE;
   const rootRef = useRef(null);
+  const stageRef = useRef(null);
   const canvasRef = useRef(null);
   const hallRef = useRef(null);
   const crackRef = useRef(null);
   const steelRef = useRef(null);
   const uRef = useRef(0);
+  const dragRef = useRef(null);
   const navigate = useNavigate();
   const onFailRef = useRef(onFail);
+  const planRef = useRef(plan);
   const [mode, setMode] = useState('loading');
-  const [at, setAt] = useState({ scene: 'hero', wall: 'sea', app: 0 });
+  const [at, setAt] = useState({ scene: 'hero', wall: 'sea', app: 0, out: false });
 
   const read = useCallback(() => {
     const root = rootRef.current;
     if (!root) return 0;
+    const { lengths, starts, total } = plan;
     // Measured from the section itself: on phones the window height changes
     // whenever the address bar slides away, and the camera would jump.
-    const screens = -root.getBoundingClientRect().top / (root.offsetHeight / TOTAL);
-    let index = LENGTHS.length - 1;
-    while (index > 0 && screens < STARTS[index]) index -= 1;
-    return index + Math.min(Math.max((screens - STARTS[index]) / LENGTHS[index], index ? 0 : -1), 1);
-  }, []);
+    const screens = -root.getBoundingClientRect().top / (root.offsetHeight / total);
+    let index = lengths.length - 1;
+    while (index > 0 && screens < starts[index]) index -= 1;
+    return index + Math.min(Math.max((screens - starts[index]) / lengths[index], index ? 0 : -1), 1);
+  }, [plan]);
 
-  const go = useCallback((u) => {
-    const index = Math.min(Math.floor(u), LENGTHS.length - 1);
+  const go = (u) => {
     const root = rootRef.current;
     const top = window.scrollY + root.getBoundingClientRect().top;
-    window.scrollTo({ top: top + (STARTS[index] + (u - index) * LENGTHS[index]) * (root.offsetHeight / TOTAL), behavior: 'smooth' });
+    window.scrollTo({ top: top + screensTo(plan, u) * (root.offsetHeight / plan.total), behavior: 'smooth' });
+  };
+
+  const getStops = useCallback(() => {
+    const root = rootRef.current;
+    const top = window.scrollY + root.getBoundingClientRect().top;
+    return STOPS.map((u) => top + screensTo(TALL, u) * (root.offsetHeight / TALL.total));
+  }, []);
+  useStops(upright, getStops);
+
+  // On phones the exhibits are fitted between the bar and the words.
+  const setFrame = useCallback(() => {
+    const words = stageRef.current?.querySelector('.words');
+    if (words) hallRef.current?.setFrame(BAR, words.offsetTop - 10);
   }, []);
 
   // Words and colours follow the scroll position.
   useEffect(() => {
+    planRef.current = plan;
     let frame = 0;
     const update = () => {
       frame = 0;
+      const root = rootRef.current;
+      if (!root) return;
       const u = read();
       uRef.current = u;
       hallRef.current?.setTarget(Math.max(0, u));
       const next = {
+        // Past the building: the page below has its own colours.
+        out: root.getBoundingClientRect().bottom < 90,
         scene: sceneAt(u),
         wall: wallAt(u),
-        app: Math.min(Math.max(Math.floor(u - FIRST_PHONE + 0.1), 0), PHONE_ORDER.length - 1),
+        app: Math.min(Math.max(Math.floor(u - FIRST_PHONE + 0.08), 0), PHONE_ORDER.length - 1),
       };
-      setAt((current) => (current.scene === next.scene && current.wall === next.wall && current.app === next.app ? current : next));
+      setAt((current) => (Object.keys(next).every((key) => current[key] === next[key]) ? current : next));
     };
     const schedule = () => { if (!frame) frame = window.requestAnimationFrame(update); };
+    const resized = () => {
+      setFrame();
+      schedule();
+    };
+    setFrame();
     update();
     window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule);
+    window.addEventListener('resize', resized);
     return () => {
       window.cancelAnimationFrame(frame);
       window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', schedule);
+      window.removeEventListener('resize', resized);
     };
-  }, [read]);
+  }, [plan, read, setFrame]);
 
   // The 3D part is its own download and starts after the first paint.
   useEffect(() => {
@@ -121,10 +166,14 @@ function LiveWalk({ onFail }) {
       hallRef.current = hall;
       hall.setLabel('crack', crackRef.current);
       hall.setLabel('steel', steelRef.current);
+      setFrame();
       hall.jump(Math.max(0, uRef.current));
       watcher = new IntersectionObserver(([entry]) => (entry.isIntersecting ? hall.start() : hall.stop()));
       watcher.observe(rootRef.current);
-      if (import.meta.env.DEV) window.hall = hall;
+      if (import.meta.env.DEV) {
+        window.hall = hall;
+        window.walkTo = (u) => { const root = rootRef.current; window.scrollTo(0, screensTo(planRef.current, u) * (root.offsetHeight / planRef.current.total)); };
+      }
     }).catch(fail);
 
     return () => {
@@ -133,7 +182,7 @@ function LiveWalk({ onFail }) {
       hallRef.current = null;
       hall?.dispose();
     };
-  }, []);
+  }, [setFrame]);
 
   // Pointer position on the stage, from -1 to 1, y up.
   const locate = ({ clientX, clientY, currentTarget }) => {
@@ -142,10 +191,27 @@ function LiveWalk({ onFail }) {
   };
 
   const handleMove = (event) => {
-    if (!hallRef.current || !hasFinePointer()) return;
+    if (!hallRef.current) return;
+    // On phones a finger dragged sideways walks round the exhibit. Up and down
+    // stays with the page, see touch-action in walk.css.
+    if (event.pointerType === 'touch') {
+      const start = dragRef.current;
+      if (start === null || !upright) return;
+      const across = (event.clientX - start) / (event.currentTarget.clientWidth * 0.42);
+      hallRef.current.setPointer(Math.min(Math.max(-across, -1.5), 1.5), 0);
+      return;
+    }
+    if (!hasFinePointer()) return;
     const [x, y] = locate(event);
     hallRef.current.setPointer(x, -y);
     event.currentTarget.style.cursor = hallRef.current.hit(x, y) ? 'pointer' : '';
+  };
+
+  const handleDown = (event) => { if (event.pointerType === 'touch') dragRef.current = event.clientX; };
+  const handleUp = (event) => {
+    if (event.pointerType !== 'touch') return;
+    dragRef.current = null;
+    if (upright) hallRef.current?.setPointer(0, 0);
   };
 
   const handleClick = (event) => {
@@ -154,18 +220,14 @@ function LiveWalk({ onFail }) {
     if (slug) navigate(`/work/${slug}`);
   };
 
-  // The bar on top takes its colour from the wall behind it.
-  useEffect(() => {
-    document.documentElement.dataset.wall = at.wall;
-    return () => { delete document.documentElement.dataset.wall; };
-  }, [at.wall]);
+  usePageWall(at.out ? null : at.wall);
 
   const app = bySlug[PHONE_ORDER[at.app]];
 
   return (
-    <section className="walk" ref={rootRef} aria-label="Selected work" style={{ height: `${TOTAL * 100}vh` }}>
+    <section className="walk" ref={rootRef} aria-label="Selected work" style={{ height: `${plan.total * 100}vh` }}>
       {/* The canvas repeats what the words say, so a click on a phone is only a shortcut. */}
-      <div className="walk__stage" data-wall={at.wall} data-mode={mode} onPointerMove={handleMove} onClick={handleClick}>
+      <div className="walk__stage" ref={stageRef} data-wall={at.wall} data-mode={mode} onPointerDown={handleDown} onPointerMove={handleMove} onPointerUp={handleUp} onPointerCancel={handleUp} onClick={handleClick}>
         <picture className="walk__poster" aria-hidden="true">
           <source media="(max-aspect-ratio: 9/10)" srcSet="/hall/still-hero-tall.webp" />
           <img src="/hall/still-hero.webp" alt="" fetchPriority="high" />
@@ -179,25 +241,22 @@ function LiveWalk({ onFail }) {
 
         <Opening on={at.scene === 'hero'} onEnter={() => go(1.12)} />
 
-        <Words slug="karachi-bridge-inspection" on={at.scene === 'karachi-bridge-inspection'} />
+        <Words project={bySlug['karachi-bridge-inspection']} on={at.scene === 'karachi-bridge-inspection'} />
 
-        <article className="words words--apps" data-on={at.scene === 'apps' || undefined}>
-          <h2>{app.name}</h2>
-          <p>{app.wall}</p>
-          <Access project={app} />
-          <Link className="go" to={`/work/${app.slug}`}>{`More about ${app.name}`}</Link>
-          <nav aria-label="Apps in this room">
+        <Words project={app} scene="apps" className="words--apps" on={at.scene === 'apps'}>
+          <nav className="dock" aria-label="Apps in this room">
             {PHONE_ORDER.map((slug, index) => (
-              <button key={slug} type="button" onClick={() => go(FIRST_PHONE + index + 0.4)} aria-current={index === at.app || undefined}>
-                {bySlug[slug].name}
+              <button key={slug} type="button" onClick={() => go(FIRST_PHONE + index + 0.49)} aria-current={index === at.app || undefined}>
+                <img src={iconFile(bySlug[slug].icon)} width="40" height="40" alt="" />
+                <span>{bySlug[slug].name}</span>
               </button>
             ))}
           </nav>
-        </article>
+        </Words>
 
-        <Words slug="astra-launcher" on={at.scene === 'astra-launcher'} />
-        <Words slug="burplings" on={at.scene === 'burplings'} />
-        <Words slug="geoextract" on={at.scene === 'geoextract'} />
+        <Words project={bySlug['astra-launcher']} on={at.scene === 'astra-launcher'} />
+        <Words project={bySlug.burplings} on={at.scene === 'burplings'} />
+        <Words project={bySlug.geoextract} on={at.scene === 'geoextract'} />
       </div>
     </section>
   );

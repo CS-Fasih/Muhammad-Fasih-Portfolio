@@ -59,8 +59,17 @@
 .chatbot-input button { border: 0; padding: 0 1.25rem; background: none; font-weight: 600; }
 .chatbot-input button:disabled { color: var(--ink-soft); cursor: default; }
 
+body.menu-open .chatbot-bubble { visibility: hidden; }
+
+/* On phones the walk needs its whole screen. The menu has the chat too. */
+@media (max-aspect-ratio: 9/10) {
+  .chatbot-bubble { transition: opacity 0.25s, visibility 0s; }
+  :root[data-wall] .chatbot-bubble { opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s; }
+}
+
 @media (max-width: 560px) {
-  .chatbot-bubble { width: 3.4rem; height: 3.4rem; }
+  .chatbot-bubble { width: 3.4rem; height: 3.4rem; transition: translate 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.25s; }
+  .chatbot-bubble[data-away] { translate: 0 6rem; }
   body.chatbot-open { overflow: hidden; }
   body.chatbot-open .chatbot-bubble { visibility: hidden; }
   .chatbot-panel { inset: 0; width: 100%; height: 100dvh; transform-origin: calc(100% - 2.6rem) calc(100% - 2.6rem); }

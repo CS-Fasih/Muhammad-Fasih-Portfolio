@@ -1,4 +1,7 @@
 :root {
+  /* Keeps phones from recolouring the page in their dark mode. */
+  color-scheme: only light;
+
   /* The colours of the rooms. */
   --sea: #0f5a60;
   --sea-deep: #073b41;
@@ -67,6 +70,7 @@ button { cursor: pointer; }
 .opening button:hover { background: #fff; }
 
 .access { display: flex; align-items: center; gap: 0.45rem; font-weight: 500; }
+.access svg { flex: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

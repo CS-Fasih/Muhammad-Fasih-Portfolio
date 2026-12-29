@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { bySlug } from '../data/projects';
 import { PHONE_ORDER } from '../hall/layout';
+import usePageWall from '../hooks/usePageWall';
 import Access from './Access';
 import Opening from './Opening';
 import Words from './Words';
@@ -28,20 +29,21 @@ function Picture({ name, first }) {
 export default function StillWalk() {
   const rootRef = useRef(null);
 
-  // The bar on top takes its colour from the wall behind it.
+  const [wall, setWall] = useState('sea');
+
   useEffect(() => {
-    const page = document.documentElement;
     const update = () => {
+      if (!rootRef.current) return;
       const behind = [...rootRef.current.children].findLast((room) => room.getBoundingClientRect().top <= 40);
-      page.dataset.wall = behind?.dataset.wall ?? 'sea';
+      const out = rootRef.current.getBoundingClientRect().bottom < 90;
+      setWall(out ? null : behind?.dataset.wall ?? 'sea');
     };
     update();
     window.addEventListener('scroll', update, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', update);
-      delete page.dataset.wall;
-    };
+    return () => window.removeEventListener('scroll', update);
   }, []);
+
+  usePageWall(wall);
 
   return (
     <section className="walk walk--still" ref={rootRef} aria-label="Selected work">
@@ -52,7 +54,7 @@ export default function StillWalk() {
       {ROOMS.map(([name, wall, slug]) => (
         <div key={name} className="walk__stage" data-wall={wall}>
           <Picture name={name} />
-          {slug ? <Words slug={slug} on /> : (
+          {slug ? <Words project={bySlug[slug]} on /> : (
             <article className="words words--apps" data-on>
               <h2>Seven Android apps</h2>
               <ul>

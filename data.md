@@ -43,7 +43,7 @@ Last updated: December 2026
 ### Android apps
 
 - **Astra Launcher** (2026). A fast Android home screen: launcher, drawer, widgets and search. Kotlin, Custom Views, Jetpack Compose, Room, Coroutines. Private.
-- **Kingside** (2026). Chess with a friend online, over Bluetooth, or on a hotspot with no internet. JavaScript, Capacitor, Java, Stockfish 17.1, MQTT. Private.
+- **Kingside** (2026). Chess with a friend online, or nearby with no internet at all. JavaScript, Capacitor, Java, Stockfish 17.1, MQTT. Private.
 - **Kodaro Player** (2026). Video and music player for almost every format, with light that follows the picture. Java, LibVLC, OpenGL ES, Android SDK. Private.
 - **Clavenote** (2026). Encrypted notebook that has no internet permission. Kotlin, Jetpack Compose, C (Argon2), Tink, Android Keystore. Private.
 - **SafeBoard** (2026). Open source keyboard that cannot go online, with 29 languages including Urdu. Kotlin, Android SDK, trigram language model. Open source, https://github.com/CS-Fasih/SafeBoard.
